@@ -647,7 +647,7 @@ $("btn-new-game").addEventListener("click", async () => {
 audio.addEventListener("loadedmetadata", () => { audio.playbackRate = settings.rate; });
 
 // ---------- Profil de jeu ----------
-const LOCALE = langue === "fr" ? "fr-CA" : navigator.language?.startsWith("en") ? navigator.language : "en-US";
+const LOCALE = langue === "fr" ? "fr-CA" : navigator.language?.startsWith(langue) ? navigator.language : { en: "en-US", es: "es-ES", de: "de-DE" }[langue];
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(LOCALE, { day: "numeric", month: "long" });
 const fmtHeure = (iso) => new Date(iso).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 const firstLine = (a) => frenchSpacing(a.segments[0]?.texte_fr || "").slice(0, 140);

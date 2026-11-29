@@ -1,6 +1,6 @@
 // Consignes de Claude pour le livret de règles, l'aide aux règles et le résumé de partie.
 import { codesLivret } from "./references.mjs";
-import { LABELS, rulesQuestionEn, directEn, SUMMARY_EN, AIDE_EN, JOURNAL_EN } from "./prompts-en.mjs";
+import { LABELS, rulesQuestionEn, directEn, summaryEn, aideEn, journalEn } from "./prompts-en.mjs";
 
 const SOURCES = `
 Les parties du livret marquées FAQ / ERRATA OFFICIELS corrigent les règles : quand elles contredisent le livret, elles l'emportent, et dis-le. Les parties marquées EXTENSION font partie du jeu de ce groupe.
@@ -35,7 +35,7 @@ C'est une conversation en direct. Commence par une phrase très courte (3 à 8 m
 export function directSystem(jeu, langue = "fr", { actives = null, maison = [] } = {}) {
   const L = LABELS[langue];
   const glossaire = Object.entries(jeu.glossaire).map(([en, fr]) => `- ${en} → ${fr}`).join("\n") || L.vide;
-  return `${langue === "en" ? directEn() : rulesQuestionSystem({ vocal: true }) + DIRECT}
+  return `${langue === "fr" ? rulesQuestionSystem({ vocal: true }) + DIRECT : directEn(langue)}
 
 ${L.jeu} : ${jeu.nom}
 
@@ -47,7 +47,7 @@ ${glossaire}${texteMaison(maison, langue)}`;
 }
 
 export function rulesQuestionSystem({ vocal = false, langue = "fr" } = {}) {
-  if (langue === "en") return rulesQuestionEn(vocal);
+  if (langue !== "fr") return rulesQuestionEn(vocal, langue);
   return `Tu aides une famille qui joue à un jeu de société en anglais. Le joueur qui te pose des questions ne lit que le français.
 Réponds en français, en texte simple (pas de titres, pas de tableaux), en 1 à 5 phrases courtes, comme on répond à quelqu'un autour de la table.
 Appuie-toi d'abord sur le livret de règles fourni ; cite la section entre guillemets en anglais quand ça aide à la retrouver, par exemple (section « Combat »).
@@ -118,9 +118,9 @@ export function nettoyerJournal(data) {
   return Object.values(j).some((l) => l.length) ? j : null;
 }
 
-export const summarySystem = (langue) => (langue === "en" ? SUMMARY_EN : SUMMARY_SYSTEM);
-export const aideSystem = (langue) => (langue === "en" ? AIDE_EN : AIDE_SYSTEM);
-export const journalSystem = (langue) => (langue === "en" ? JOURNAL_EN : JOURNAL_SYSTEM);
+export const summarySystem = (langue) => (langue === "fr" ? SUMMARY_SYSTEM : summaryEn(langue));
+export const aideSystem = (langue) => (langue === "fr" ? AIDE_SYSTEM : aideEn(langue));
+export const journalSystem = (langue) => (langue === "fr" ? JOURNAL_SYSTEM : journalEn(langue));
 
 /** Repère de la version du livret : change quand une page est ajoutée ou retirée. */
 export const versionLivret = (livret = []) => livret.map((p) => p.id).sort().join(",");

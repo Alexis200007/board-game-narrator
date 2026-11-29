@@ -14,6 +14,7 @@ import { MODELE_VOIX, MODELE_RAPIDE } from "./eleven.mjs";
 import { createConversations } from "./direct.mjs";
 import { lireReponse, createFiltreReferences } from "./references.mjs";
 import { fallbackVoiceFor, voixActuelle } from "../js/voices.js";
+import { LANGUES } from "../js/i18n.js";
 import { extractPdfText, planLivret, ocrBatches } from "./livret-pdf.mjs";
 
 const pagesLabel = (pages) => (pages.length === 1 ? `p. ${pages[0]}` : `p. ${pages[0]}–${pages.at(-1)}`);
@@ -58,9 +59,14 @@ const NO_TTS = "ElevenLabs n'est pas configuré sur l'ordinateur (.env.local).";
 const NO_STORE = "Les profils de jeu ne sont pas disponibles.";
 const textOf = (analyse) => analyse.segments.map((s) => (s.personnage ? `${s.personnage} : ${s.texte_fr}` : s.texte_fr)).join("\n");
 
-/** Langue du téléphone qui demande. Glossaire, aide-mémoire, résumés et voix existent une fois par langue. */
-const langueDe = (req) => (req.headers["x-langue"] === "en" ? "en" : "fr");
-const champ = (nom, langue) => (langue === "en" ? `${nom}En` : nom);
+/** Langue du téléphone qui demande. Glossaire, aide-mémoire, résumés, journal et voix existent une fois par langue. */
+const langueDe = (req) => (LANGUES.includes(req.headers["x-langue"]) ? req.headers["x-langue"] : "fr");
+/** Champ d'une langue : glossaire (français), glossaireEn, glossaireEs, glossaireDe… */
+const champ = (nom, langue) => (langue === "fr" ? nom : `${nom}${langue[0].toUpperCase()}${langue.slice(1)}`);
+const SUFFIXES = LANGUES.filter((l) => l !== "fr").map((l) => champ("", l));
+/** Sans les champs des autres langues. */
+const sansLangues = (o, noms) => Object.fromEntries(Object.entries(o).filter(([k]) => !noms.some((n) => SUFFIXES.some((s) => k === n + s))));
+const GROUPE_PRINCIPAL = { en: "Main group", es: "Grupo principal", de: "Hauptgruppe" };
 const glossaireDe = (g, langue) => (g[champ("glossaire", langue)] ||= {});
 const listeGlossaire = (g, langue) => Object.entries(glossaireDe(g, langue)).map(([en, fr]) => `- ${en} → ${fr}`).join("\n") || LABELS[langue].vide;
 
@@ -68,12 +74,12 @@ const listeGlossaire = (g, langue) => Object.entries(glossaireDe(g, langue)).map
 function gameView(g, images = new Set(), langue = "fr") {
   const a = g[champ("aide", langue)];
   const aide = a ? { sections: a.sections, date: a.date, perime: a.version !== versionLivret(g.livret) } : null;
-  const { aideEn, glossaireEn, ...base } = g;
-  const groupes = g.groupes.map(({ personnagesEn, journalEn, ...gr }) => ({
-    ...gr,
-    personnages: langue === "en" ? personnagesEn || {} : gr.personnages,
-    journal: (langue === "en" ? journalEn : gr.journal) ?? null,
-    parties: gr.parties.map(({ resumeEn, ...p }) => ({ ...p, resume: langue === "en" ? resumeEn ?? null : p.resume })),
+  const base = sansLangues(g, ["aide", "glossaire"]);
+  const groupes = g.groupes.map((gr) => ({
+    ...sansLangues(gr, ["personnages", "journal"]),
+    personnages: gr[champ("personnages", langue)] || {},
+    journal: gr[champ("journal", langue)] ?? null,
+    parties: gr.parties.map((p) => ({ ...sansLangues(p, ["resume"]), resume: p[champ("resume", langue)] ?? null })),
   }));
   return { ...base, groupes, glossaire: glossaireDe(g, langue), aide, extensions: g.extensions || [], livret: g.livret.map(({ id, titre, texte, source, genre, extension }) => ({ id, titre, longueur: texte.length, ...(source ? { source } : {}), ...(genre ? { genre } : {}), ...(extension ? { extension } : {}), images: images.has(source || id) })) };
 }
@@ -197,7 +203,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     if (!text || !voiceId) return sendJson(res, 400, { erreur: "Texte ou voix manquant." });
     const langue = langueDe(req);
     const rapide = payload?.rapide === true; // assistant vocal
-    const key = audioKey("voix", rapide ? MODELE_RAPIDE : MODELE_VOIX, voiceId, text, ...(langue === "en" ? ["en"] : []));
+    const key = audioKey("voix", rapide ? MODELE_RAPIDE : MODELE_VOIX, voiceId, text, ...(langue !== "fr" ? [langue] : []));
     const cached = await audioCache?.get(key);
     if (cached) return sendAudio(res, cached);
     let audio;
@@ -282,7 +288,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     if (!id && req.method === "POST") {
       const nom = String((await readJson(req)).nom || "").trim();
       if (!nom) return sendJson(res, 400, { erreur: "Donne un nom au jeu." });
-      return sendJson(res, 200, gameView(await store.createGame(nom.slice(0, 80), langue === "en" ? "Main group" : undefined), undefined, langue));
+      return sendJson(res, 200, gameView(await store.createGame(nom.slice(0, 80), GROUPE_PRINCIPAL[langue]), undefined, langue));
     }
 
     const jeu = await store.getGame(id);

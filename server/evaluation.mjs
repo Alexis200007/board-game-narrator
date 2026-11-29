@@ -34,7 +34,7 @@ const JUGE_SCHEMA = { type: "object", additionalProperties: false, required: ["j
 export async function evaluer({ jeu, cas, runTask, model = "claude-opus-5", onCas = () => {} }) {
   const resultats = [];
   for (const c of cas) {
-    const langue = c.langue === "en" ? "en" : "fr";
+    const langue = ["en", "es", "de"].includes(c.langue) ? c.langue : "fr";
     const { texte, prefixe } = texteQuestion({ jeu, question: c.question, langue });
     const r = await runTask({ content: [{ type: "text", text: texte }], prefixe, system: rulesQuestionSystem({ langue }), model, effort: "medium" });
     const x = { question: c.question, attendu: c.attendu, reponse: "", pages: [], juste: false, page: null, raison: "" };

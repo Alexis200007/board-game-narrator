@@ -23,7 +23,7 @@ test("anglais : tous les textes de la page sont traduits", () => {
   const corps = lire("index.html").split("<body>")[1].replace(/<script[\s\S]*?<\/script>|<svg[\s\S]*?<\/svg>/g, "");
   const textes = [...corps.matchAll(/>([^<>]+)</g)].map((m) => m[1].replace(/\s+/g, " ").trim());
   const attributs = [...corps.matchAll(/(?:placeholder|aria-label|alt)="([^"]+)"/g)].map((m) => m[1]);
-  const libres = new Set(["Français", "English", "1,00×"]);
+  const libres = new Set(["Français", "English", "Español", "Deutsch", "1,00×"]);
   assert.deepEqual([...textes, ...attributs].filter((x) => /\p{L}|\d/u.test(x) && !libres.has(x) && !(x in EN)), []);
 });
 
@@ -49,4 +49,27 @@ test("anglais : consignes et voix de la bonne langue", () => {
   assert.equal(defaultRoles("en").narrateur, ENGLISH_CAST.narrateur.id);
   assert.notEqual(defaultRoles().narrateur, defaultRoles("en").narrateur);
   assert.equal(castVoiceOptions([], "en")[0].name, ENGLISH_CAST.narrateur.name);
+});
+
+test("espagnol et allemand : tous les textes, mêmes valeurs ; consignes et voix de la bonne langue", async () => {
+  const { ES } = await import("../js/es.js");
+  const { DE } = await import("../js/de.js");
+  const valeurs = (s) => [...s.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort().join();
+  for (const dico of [ES, DE]) {
+    assert.deepEqual(Object.keys(EN).filter((k) => !(k in dico)), []);
+    for (const [fr, tr] of Object.entries(dico)) assert.equal(valeurs(tr), valeurs(fr), fr);
+  }
+  assert.equal(t("{n} cartes lues", { n: 2 }, "es"), "2 cartas leídas");
+  assert.equal(t("{n} cartes lues", { n: 2 }, "de"), "2 Karten gelesen");
+  assert.equal(tErreur("Erreur ElevenLabs (500)", "de"), "ElevenLabs-Fehler (500)");
+  const jeu = { nom: "Essai", glossaire: {}, livret: [] };
+  for (const [l, nom] of [["es", "Spanish"], ["de", "German"]]) {
+    for (const s of [directSystem(jeu, l), rulesQuestionSystem({ langue: l }), aideSystem(l), summarySystem(l), analysisSystem({}, l)]) {
+      assert.match(s, new RegExp(nom));
+      assert.doesNotMatch(s, /réponds|français|reads English|in English/i);
+    }
+  }
+  assert.match(summarySystem("es"), /Anteriormente…/);
+  assert.notEqual(defaultRoles("es").narrateur, undefined);
+  assert.equal(castVoiceOptions([], "de")[0].name, "George, Erzähler");
 });

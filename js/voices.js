@@ -129,7 +129,19 @@ export const ENGLISH_CAST = {
     { id: "pFZP5JQG7iQjIQuC4Bku", name: "Lily, velvety" },
   ],
 };
-const castDe = (langue) => (langue === "en" ? ENGLISH_CAST : FRENCH_CAST);
+// Espagnol et allemand : les mêmes voix premade, multilingues et disponibles sur tous les forfaits.
+// Elles parlent la langue demandée ; des voix natives de la bibliothèque peuvent être choisies dans les réglages.
+const memesVoix = (noms) => {
+  const [narrateur, regle, creature, ...autres] = noms;
+  const v = (src, name) => ({ id: src.id, name });
+  return {
+    narrateur: v(ENGLISH_CAST.narrateur, narrateur), regle: v(ENGLISH_CAST.regle, regle), creature: v(ENGLISH_CAST.creature, creature),
+    homme: ENGLISH_CAST.homme.map((x, i) => v(x, autres[i])), femme: ENGLISH_CAST.femme.map((x, i) => v(x, autres[4 + i])),
+  };
+};
+export const SPANISH_CAST = memesVoix(["George, narrador", "Alice, clara", "Callum, ronco", "Brian, grave", "Liam, enérgico", "Will, tranquilo", "Eric, suave", "Sarah, segura", "Laura, original", "Jessica, juguetona", "Lily, aterciopelada"]);
+export const GERMAN_CAST = memesVoix(["George, Erzähler", "Alice, klar", "Callum, rau", "Brian, tief", "Liam, energisch", "Will, entspannt", "Eric, sanft", "Sarah, selbstsicher", "Laura, eigenwillig", "Jessica, verspielt", "Lily, samtig"]);
+const castDe = (langue) => ({ en: ENGLISH_CAST, es: SPANISH_CAST, de: GERMAN_CAST })[langue] || FRENCH_CAST;
 
 // Voix « premade » de secours, toujours disponibles, si une voix de la bibliothèque est refusée.
 const PREMADE = {

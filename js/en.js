@@ -357,4 +357,6 @@ export const EN = {
   "Mettre à jour (1 nouvelle carte)": "Update (1 new card)",
   "Écrire le journal": "Write the journal",
   "Journal mis à jour": "Journal updated",
+  // Espagnol et allemand
+  "Reprendre la photo": "Retake",
 };
