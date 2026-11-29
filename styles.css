@@ -635,6 +635,10 @@ dialog.vocal.sort { animation: vocal-sort .18s ease-in forwards; }
 .ligne-bascule { display: flex; align-items: center; gap: 14px; cursor: pointer; }
 .ligne-bascule .meta { display: block; margin-top: 2px; font-size: 15px; color: var(--ink-soft); }
 
+.histo-export { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.histo-export .small-btn { color: var(--on-felt); border-color: var(--on-felt-soft); min-height: 38px; font-size: 15px; }
+.histo-export .small-btn:disabled { opacity: .7; }
+
 /* Apprendre le jeu */
 .apprendre-lien { align-self: stretch; margin: 0 0 16px; padding: 12px 16px; border: 1.5px dashed var(--on-felt-soft); border-radius: 10px; background: none; color: var(--on-felt); text-align: left; cursor: pointer; font-size: 17px; }
 .apprendre-lien strong { color: var(--marker); }

@@ -404,4 +404,11 @@ export const EN = {
   "fermé : à ouvrir quand le jeu le dit": "closed: open it when the game says so",
   "Aucune surprise ne sera gâchée": "No surprises will be spoiled",
   "Surprises : réponses complètes": "Spoilers: full answers",
+  "partie": "session",
+  "Exporter le texte": "Export text",
+  "Exporter l'audio": "Export audio",
+  "Exporter l'audio de la partie ?": "Export the session's audio?",
+  "Les répliques jamais écoutées seront créées par ElevenLabs et utiliseront des crédits. Garde le fichier pour un usage privé.": "Lines never played before will be created by ElevenLabs and use credits. Keep the file for private use.",
+  "Exporter": "Export",
+  "Audio : {n} sur {total} cartes…": "Audio: {n} of {total} cards…",
 };

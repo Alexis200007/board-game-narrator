@@ -388,4 +388,11 @@ export const ES = {
   "fermé : à ouvrir quand le jeu le dit": "cerrado: ábrelo cuando el juego lo diga",
   "Aucune surprise ne sera gâchée": "No se estropeará ninguna sorpresa",
   "Surprises : réponses complètes": "Spoilers: respuestas completas",
+  "partie": "partida",
+  "Exporter le texte": "Exportar el texto",
+  "Exporter l'audio": "Exportar el audio",
+  "Exporter l'audio de la partie ?": "¿Exportar el audio de la partida?",
+  "Les répliques jamais écoutées seront créées par ElevenLabs et utiliseront des crédits. Garde le fichier pour un usage privé.": "Las frases nunca escuchadas las creará ElevenLabs y usarán créditos. Guarda el archivo para uso privado.",
+  "Exporter": "Exportar",
+  "Audio : {n} sur {total} cartes…": "Audio: {n} de {total} cartas…",
 };

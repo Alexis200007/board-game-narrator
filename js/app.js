@@ -1524,6 +1524,7 @@ function openHistorique(partieId = null) {
   for (const [i, p] of [...toutes.entries()].reverse()) {
     if (partieId && p.id !== partieId) continue;
     box.append(Object.assign(document.createElement("h3"), { className: "histo-partie", textContent: nomDePartie(p, i + 1) }));
+    if (p.cartes.length) box.append(boutonsExport(p, i + 1));
     if (!p.cartes.length) box.append(Object.assign(document.createElement("p"), { className: "histo-vide", textContent: t("Aucune carte lue pour l'instant.") }));
     for (const c of [...p.cartes].reverse()) {
       const b = Object.assign(document.createElement("button"), { type: "button", className: "histo-carte" });
@@ -1533,6 +1534,65 @@ function openHistorique(partieId = null) {
     }
   }
   show("historique");
+}
+
+// Exporter une partie : le texte (cartes, résumé, questions) ou l'audio des cartes, en souvenir.
+const nomFichier = (p, n, ext) => `${`${currentGame.nom}-${t("partie")}-${n}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").toLowerCase()}.${ext}`;
+async function partager(blob, nom) {
+  const fichier = new File([blob], nom, { type: blob.type });
+  if (navigator.canShare?.({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier], title: nom }); return; } catch (err) { if (err?.name === "AbortError") return; }
+  }
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: nom });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+function texteDePartie(p, n) {
+  const lignes = [`${currentGame.nom} : ${nomDePartie(p, n)}`, ""];
+  if (p.resume) lignes.push(t("Précédemment…"), p.resume, "");
+  for (const c of p.cartes) {
+    lignes.push(`[${fmtHeure(c.date)}]`);
+    for (const s of c.analyse.segments) lignes.push(s.role === "personnage" ? `${s.personnage || t("Personnage")} : ${s.texte_fr}` : s.role === "regle" ? `${t("Règle")} : ${s.texte_fr}` : s.texte_fr);
+    lignes.push("");
+  }
+  const disc = p.discussion || [];
+  if (disc.length) {
+    lignes.push(t("Aide aux règles"));
+    for (const m of disc) lignes.push(`${m.role === "joueur" ? "?" : "→"} ${m.texte}`);
+  }
+  return lignes.join("\n");
+}
+function boutonsExport(p, n) {
+  const d = Object.assign(document.createElement("div"), { className: "histo-export" });
+  const texte = Object.assign(document.createElement("button"), { type: "button", className: "small-btn", textContent: t("Exporter le texte") });
+  texte.addEventListener("click", () => partager(new Blob([texteDePartie(p, n)], { type: "text/plain;charset=utf-8" }), nomFichier(p, n, "txt")));
+  const son = Object.assign(document.createElement("button"), { type: "button", className: "small-btn", textContent: t("Exporter l'audio") });
+  son.addEventListener("click", async () => {
+    if (son.disabled) return;
+    if (!await demander({ titre: t("Exporter l'audio de la partie ?"), texte: t("Les répliques jamais écoutées seront créées par ElevenLabs et utiliseront des crédits. Garde le fichier pour un usage privé."), oui: t("Exporter") })) return;
+    son.disabled = true;
+    hideError();
+    try {
+      const morceaux = [];
+      let k = 0;
+      for (const c of p.cartes) {
+        son.textContent = t("Audio : {n} sur {total} cartes…", { n: ++k, total: p.cartes.length });
+        for (const s of c.analyse.segments) morceaux.push(await speakWithFallback(ttsText(s), caster.voiceFor(s)));
+      }
+      saveCaster();
+      // Des MP3 mis bout à bout se lisent comme un seul fichier.
+      await partager(new Blob(morceaux, { type: "audio/mpeg" }), nomFichier(p, n, "mp3"));
+    } catch (err) {
+      showError(err.message, false);
+    } finally {
+      son.disabled = false;
+      son.textContent = t("Exporter l'audio");
+    }
+  });
+  d.append(texte, son);
+  return d;
 }
 
 // Journal de campagne : personnages, lieux, promesses et questions ouvertes, tirés des cartes lues.
