@@ -290,4 +290,7 @@ export const EN = {
   "Voix des personnages": "Character voices",
   "Touche un personnage pour lui donner une autre voix. Tu peux aussi toucher son nom pendant la lecture.": "Tap a character to give them another voice. You can also tap their name while a card is read.",
   "Ses prochaines répliques utiliseront la voix choisie.": "Their next lines will use the voice you choose.",
+  // Lecture coupée
+  "Touche « Reprendre » pour continuer la lecture": "Tap “Resume” to continue reading",
+  "Reprendre la lecture": "Resume reading",
 };

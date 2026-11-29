@@ -103,3 +103,62 @@ test("player : pause demandée entre deux passages", async () => {
   assert.deepEqual(gaps, [1, 2], "pas de pause avant le premier passage");
   assert.ok(Date.now() - t0 >= 55, "la pause de 60 ms a eu lieu");
 });
+
+function audioManuel() {
+  const listeners = {};
+  const el = {
+    src: "", currentTime: 0, paused: true, ended: false, played: [], refuser: false,
+    addEventListener: (t, fn) => ((listeners[t] ||= []).push(fn)),
+    removeEventListener: (t, fn) => (listeners[t] = (listeners[t] || []).filter((f) => f !== fn)),
+    emit: (t) => (listeners[t] || []).forEach((f) => f()),
+    play() {
+      if (el.refuser) return Promise.reject(Object.assign(new Error("geste"), { name: "NotAllowedError" }));
+      el.paused = false; el.played.push(el.src); return Promise.resolve();
+    },
+    pause() { el.paused = true; },
+  };
+  return el;
+}
+const attendre = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+
+test("player : coupé par un appel, repart 2 s avant l'endroit coupé", async () => {
+  globalThis.URL.createObjectURL = (b) => `blob:${b}`;
+  globalThis.URL.revokeObjectURL = () => {};
+  const audio = audioManuel();
+  let horloge = 1000;
+  const player = createPlayer(audio, { fetchAudio: async (i) => `b${i}`, now: () => horloge });
+  player.playFrom(0, 2);
+  await attendre();
+  audio.currentTime = 7;
+  audio.pause(); audio.emit("pause"); // l'appel arrive
+  assert.equal(player.coupee, true);
+  assert.equal(player.enPause, true);
+  horloge += 60_000;
+  assert.equal(await player.resume(), true);
+  assert.equal(audio.currentTime, 5);
+  assert.equal(player.coupee, false);
+  assert.equal(player.position, 0);
+  player.stop();
+});
+
+test("player : lecture refusée sans geste, le passage attend au lieu d'être sauté", async () => {
+  globalThis.URL.createObjectURL = (b) => `blob:${b}`;
+  globalThis.URL.revokeObjectURL = () => {};
+  const audio = audioManuel();
+  audio.refuser = true;
+  const etats = [];
+  const player = createPlayer(audio, { fetchAudio: async (i) => `b${i}`, onEtat: (e) => etats.push(e) });
+  player.playFrom(0, 2);
+  await attendre();
+  assert.equal(player.coupee, true);
+  assert.equal(etats.at(-1), "pause");
+  assert.equal(await player.resume(), false); // toujours refusé
+  assert.equal(etats.at(-1), "pause");
+  audio.refuser = false;
+  assert.equal(await player.resume(), true);
+  assert.deepEqual(audio.played, ["blob:b0"]);
+  audio.emit("ended");
+  await attendre();
+  assert.deepEqual(audio.played, ["blob:b0", "blob:b1"]);
+  player.stop();
+});

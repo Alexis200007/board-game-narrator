@@ -51,6 +51,7 @@ const player = createPlayer(audio, {
   fetchAudio: (i) => speakWithFallback(ttsText(analysis.segments[i]), segmentVoices[i]),
   onEtat(etat) {
     ecran.garder("lecture", etat === "lecture");
+    if (etat === "fini") oublierLecture();
     $("btn-pause").hidden = etat === "fini";
     $("btn-pause").textContent = etat === "pause" ? t("Reprendre") : t("Pause");
     $("btn-replay").textContent = etat === "fini" ? t("Réécouter") : t("Au début");
@@ -64,7 +65,7 @@ const player = createPlayer(audio, {
     if (state === "chargement") for (const x of $("segments").children) x.classList.remove("chargement", "lecture");
     li.classList.remove("chargement", "lecture", "fini", "erreur");
     li.classList.add(state);
-    if (state === "lecture") li.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (state === "lecture") { li.scrollIntoView({ behavior: "smooth", block: "center" }); sauverLecture(i); }
     if (state === "erreur" && err) showError(t("{erreur}. Le texte reste affiché.", { erreur: err.message.replace(/.$/, "") }), false);
   },
 });
@@ -329,8 +330,49 @@ async function translate(job) {
   if (currentGame) refreshGame(); // glossaire et historique mis à jour par le serveur
 }
 
-/** Affiche une carte traduite et la raconte, avec son ambiance. */
-function playAnalysis(a, from = "home", titre = t("Lecture")) {
+// ---------- Lecture coupée ----------
+// L'app fermée par le téléphone en pleine lecture : l'accueil propose de reprendre au passage coupé.
+const LECTURE_KEY = "narrateur-jeux:lecture";
+const LECTURE_MAX_MS = 3 * 3600_000;
+function sauverLecture(i) {
+  try { localStorage.setItem(LECTURE_KEY, JSON.stringify({ jeu: currentGame?.id || "", a: analysis, i, titre: titreLecture, date: Date.now() })); } catch { /* stockage bloqué */ }
+}
+function oublierLecture() {
+  try { localStorage.removeItem(LECTURE_KEY); } catch { /* stockage bloqué */ }
+  $("btn-reprendre-lecture").hidden = true;
+}
+function lectureCoupee() {
+  try {
+    const l = JSON.parse(localStorage.getItem(LECTURE_KEY) || "null");
+    return l && Date.now() - l.date < LECTURE_MAX_MS && l.a?.segments?.[l.i] && l.jeu === (currentGame?.id || "") ? l : null;
+  } catch { return null; }
+}
+function majReprise() {
+  const l = vueActuelle === "result" ? null : lectureCoupee();
+  $("btn-reprendre-lecture").hidden = !l;
+  if (l) $("reprendre-texte").textContent = frenchSpacing(l.a.segments[l.i].texte_fr).slice(0, 110);
+}
+$("btn-reprendre-lecture").addEventListener("click", () => {
+  const l = lectureCoupee();
+  if (!l) return majReprise();
+  unlockAudio();
+  hideError();
+  playAnalysis(l.a, "home", l.titre, l.i);
+});
+// Appel, autre app : la lecture attend en pause, puis repart quand on revient, un peu avant l'endroit coupé.
+function reprendreSiCoupee() {
+  if (document.hidden || !player.coupee) return;
+  setTimeout(async () => {
+    if (document.hidden || !player.coupee || $("view-result").hidden) return;
+    if (!(await player.resume())) avis(t("Touche « Reprendre » pour continuer la lecture"));
+  }, 600);
+}
+document.addEventListener("visibilitychange", reprendreSiCoupee);
+window.addEventListener("pageshow", reprendreSiCoupee);
+window.addEventListener("focus", reprendreSiCoupee);
+
+/** Affiche une carte traduite et la raconte, avec son ambiance. debut : passage où commencer. */
+function playAnalysis(a, from = "home", titre = t("Lecture"), debut = 0) {
   resultReturn = from;
   titreLecture = titre;
   analysis = a;
@@ -341,7 +383,7 @@ function playAnalysis(a, from = "home", titre = t("Lecture")) {
   const run = ++narrationRun;
   if (settings.ambiance) ambiance.play(analysis.ambiance);
   else ambiance.fadeOut();
-  player.playFrom(0, analysis.segments.length).then(() => {
+  player.playFrom(debut, analysis.segments.length - debut).then(() => {
     // L'ambiance s'éteint doucement un peu après la fin, sauf si une autre lecture a commencé.
     setTimeout(() => { if (run === narrationRun) ambiance.fadeOut(3000); }, 2500);
   });
@@ -653,6 +695,7 @@ function updateHome() {
   const precedente = parties.length >= 2 ? parties.at(-2) : null;
   // « Précédemment… » au début d'une partie, s'il y a une partie précédente à raconter.
   $("btn-precedemment").hidden = !(precedente?.cartes.length && currentPartie().cartes.length === 0);
+  majReprise();
 }
 
 // Choix du jeu : la dernière liste connue s'affiche tout de suite, puis se met à jour.
