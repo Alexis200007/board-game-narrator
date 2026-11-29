@@ -126,3 +126,16 @@ test("voix choisie à la main : remplace la voix du personnage, garde les autres
   assert.equal(liste.at(-1).voice_id, "compte");
   assert.equal(new Set(liste.map((v) => v.voice_id)).size, liste.length);
 });
+
+test("voix espagnoles et allemandes : natives, avec une voix premade de secours du même rôle", async () => {
+  const { SPANISH_CAST: es, GERMAN_CAST: de, ENGLISH_CAST: en, fallbackVoiceFor: secours, defaultRoles: dr } = await import("../js/voices.js");
+  for (const cast of [es, de]) {
+    const ids = [cast.narrateur, cast.regle, cast.creature, ...cast.homme, ...cast.femme].map((v) => v.id);
+    assert.equal(new Set(ids).size, 11);
+    assert.equal(secours(cast.femme[2].id), en.femme[0].id);
+    assert.equal(secours(cast.homme[0].id), en.homme[0].id);
+    assert.equal(secours(cast.regle.id), en.regle.id);
+  }
+  assert.equal(dr("es").narrateur, es.narrateur.id);
+  assert.equal(dr("de").femme.length, 4);
+});

@@ -129,18 +129,43 @@ export const ENGLISH_CAST = {
     { id: "pFZP5JQG7iQjIQuC4Bku", name: "Lily, velvety" },
   ],
 };
-// Espagnol et allemand : les mêmes voix premade, multilingues et disponibles sur tous les forfaits.
-// Elles parlent la langue demandée ; des voix natives de la bibliothèque peuvent être choisies dans les réglages.
-const memesVoix = (noms) => {
-  const [narrateur, regle, creature, ...autres] = noms;
-  const v = (src, name) => ({ id: src.id, name });
-  return {
-    narrateur: v(ENGLISH_CAST.narrateur, narrateur), regle: v(ENGLISH_CAST.regle, regle), creature: v(ENGLISH_CAST.creature, creature),
-    homme: ENGLISH_CAST.homme.map((x, i) => v(x, autres[i])), femme: ENGLISH_CAST.femme.map((x, i) => v(x, autres[4 + i])),
-  };
+// Espagnol et allemand : voix natives de la bibliothèque ElevenLabs (forfait payant), choisies le 2026-11-29
+// parmi les plus utilisées, à un volume proche du narrateur (−14 à −23 dB sur la même réplique).
+// Refusées par le forfait : voix premade de secours (fallbackVoiceFor).
+export const SPANISH_CAST = {
+  narrateur: { id: "l1zE9xgNpUTaQCZzpNJa", name: "Alberto, narrador serio" },
+  regle: { id: "UOIqAnmS11Reiei1Ytkc", name: "Carolina, clara y neutra (España)" },
+  creature: { id: "Rl2JPHsuEWSfwCD4ZHIQ", name: "El Faraón, potente y misterioso" },
+  homme: [
+    { id: "k8cFOyAg7B9qwBlDDNTC", name: "Miguel, grave y cinematográfico" },
+    { id: "HMCmDsbKeaSZp5LMOYKR", name: "Johnny, burlón (España)" },
+    { id: "qRUgOhnxGASxirG4fKjv", name: "David, enérgico (México)" },
+    { id: "5egO01tkUjEzu7xSSE8M", name: "Carmelo, maduro y misterioso (España)" },
+  ],
+  femme: [
+    { id: "SDVJaMLoJa7wc3s2sn7d", name: "Lydia, cálida (España)" },
+    { id: "qBvury71WUJfVeT1STkG", name: "Samanta, tierna y expresiva" },
+    { id: "YDDaC9XKjODs7hY78qEW", name: "MariCarmen, intimidante (España)" },
+    { id: "JYyJjNPfmNJdaby8LdZs", name: "Marlene, melódica (México)" },
+  ],
 };
-export const SPANISH_CAST = memesVoix(["George, narrador", "Alice, clara", "Callum, ronco", "Brian, grave", "Liam, enérgico", "Will, tranquilo", "Eric, suave", "Sarah, segura", "Laura, original", "Jessica, juguetona", "Lily, aterciopelada"]);
-export const GERMAN_CAST = memesVoix(["George, Erzähler", "Alice, klar", "Callum, rau", "Brian, tief", "Liam, energisch", "Will, entspannt", "Eric, sanft", "Sarah, selbstsicher", "Laura, eigenwillig", "Jessica, verspielt", "Lily, samtig"]);
+export const GERMAN_CAST = {
+  narrateur: { id: "kkJxCnlRCckmfFvzDW5Q", name: "Alexander, Erzähler" },
+  regle: { id: "ViKqgJNeCiWZlYgHiAOO", name: "Annika, ruhig und klar" },
+  creature: { id: "2OcnG4mH3jIMtWz3vKus", name: "Wolf, rau und tief" },
+  homme: [
+    { id: "re2r5d74PqDzicySNW0I", name: "Leon, voll und tief" },
+    { id: "5KvpaGteYkNayiswuX2h", name: "Helmut, markant und alt" },
+    { id: "aTTiK3YzK3dXETpuDE2h", name: "Ben, jung und locker" },
+    { id: "NBqeXKdZHweef6y0B67V", name: "Christian, warm" },
+  ],
+  femme: [
+    { id: "uvysWDLbKpA4XvpD3GI6", name: "Leonie, klar" },
+    { id: "AnvlJBAqSLDzEevYr9Ap", name: "Ava, jung und freundlich" },
+    { id: "cqPdIo76zSHFDcSZpFov", name: "Sabrina, lebendig" },
+    { id: "rAmra0SCIYOxYmRNDSm3", name: "Lana, sanft" },
+  ],
+};
 const castDe = (langue) => ({ en: ENGLISH_CAST, es: SPANISH_CAST, de: GERMAN_CAST })[langue] || FRENCH_CAST;
 
 // Voix « premade » de secours, toujours disponibles, si une voix de la bibliothèque est refusée.
@@ -167,8 +192,10 @@ export function defaultRoles(langue = "fr") {
 export function fallbackVoiceFor(voiceId) {
   if (VOIX_RETIREES[voiceId]) return VOIX_RETIREES[voiceId];
   if (Object.values(PREMADE).includes(voiceId)) return null;
-  for (const role of ["narrateur", "regle", "creature"]) if (FRENCH_CAST[role].id === voiceId) return PREMADE[role];
-  for (const g of ["homme", "femme"]) if (FRENCH_CAST[g].some((v) => v.id === voiceId)) return PREMADE[g];
+  for (const cast of [FRENCH_CAST, SPANISH_CAST, GERMAN_CAST]) {
+    for (const role of ["narrateur", "regle", "creature"]) if (cast[role].id === voiceId) return PREMADE[role];
+    for (const g of ["homme", "femme"]) if (cast[g].some((v) => v.id === voiceId)) return PREMADE[g];
+  }
   return PREMADE.narrateur;
 }
 

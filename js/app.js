@@ -5,7 +5,7 @@ import { loadSettings, saveSettings } from "./settings.js";
 import { t, tErreur, langue, enTeteLangue, traduirePage, APPAREIL } from "./i18n.js";
 import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees, voixPourGenre } from "./voices.js";
 import { analyzeImage, enBase64 } from "./claude.js";
-import { synthesize, listVoices, ttsText } from "./tts.js";
+import { synthesize, listVoices, listLibrary, ttsText } from "./tts.js";
 import { createPlayer } from "./player.js";
 import { loadImage, cropAndResize } from "./image.js";
 import { initialRect, moveRect, resizeRect, rescaleRect, toNaturalCrop } from "./crop.js";
@@ -649,8 +649,11 @@ function renderVoixPersonnages() {
 }
 
 // ---------- Réglages ----------
+// Les voix du compte, puis les voix natives de la bibliothèque pour la langue de l'app.
 async function ensureVoices() {
-  voiceList = await listVoices();
+  const [compte, biblio] = await Promise.all([listVoices(), listLibrary().catch(() => [])]);
+  const ids = new Set(compte.map((v) => v.voice_id));
+  voiceList = [...compte, ...biblio.filter((v) => !ids.has(v.voice_id)).map((v) => ({ ...v, name: `${v.name} · ${t("bibliothèque")}` }))];
 }
 
 function fillVoiceSelects() {

@@ -67,6 +67,15 @@ export function createElevenTts(client) {
       return Buffer.from(await new Response(stream).arrayBuffer());
     },
 
+    /** Voix natives de la bibliothèque ElevenLabs pour une langue, les plus utilisées d'abord. */
+    async bibliotheque(langue, genre = "") {
+      const r = await client.voices.getShared({ language: langue, ...(genre ? { gender: genre } : {}), pageSize: 30, sort: "usage_character_count_1y" });
+      return (r.voices || []).map((v) => ({
+        voice_id: v.voiceId, name: v.name, bibliotheque: true,
+        labels: { gender: v.gender, age: v.age, accent: v.accent, use_case: v.useCase, descriptive: v.descriptive },
+      }));
+    },
+
     async listVoices() {
       const { voices = [] } = await client.voices.getAll();
       return voices.map((v) => ({ voice_id: v.voiceId, name: v.name, category: v.category, labels: v.labels || {} }));

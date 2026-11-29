@@ -313,6 +313,22 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     }
   }
 
+  const biblios = new Map(); // langue → voix de la bibliothèque, gardées une heure
+  async function bibliotheque(res, url) {
+    if (!tts?.bibliotheque) return sendJson(res, 503, { erreur: NO_TTS });
+    const langue = LANGUES.includes(url.searchParams.get("langue")) ? url.searchParams.get("langue") : "fr";
+    const garde = biblios.get(langue);
+    if (garde && Date.now() - garde.date < 3600_000) return sendJson(res, 200, { voices: garde.voices });
+    try {
+      const listes = await Promise.all(["male", "female"].map((g) => tts.bibliotheque(langue, g)));
+      const voices = listes.flat();
+      biblios.set(langue, { date: Date.now(), voices });
+      sendJson(res, 200, { voices });
+    } catch (err) {
+      sendJson(res, 502, { erreur: errorMessageFor(statusOf(err), ""), code: statusOf(err) });
+    }
+  }
+
   async function voix(res) {
     if (!tts) return sendJson(res, 503, { erreur: NO_TTS });
     try {
@@ -797,6 +813,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       if (url.pathname === "/api/parole" && req.method === "POST") return await parole(req, res);
       if (url.pathname === "/api/parole-directe" && req.method === "POST") return await paroleDirecte(req, res);
       if (url.pathname === "/api/voix" && req.method === "GET") return await voix(res);
+      if (url.pathname === "/api/voix/bibliotheque" && req.method === "GET") return await bibliotheque(res, url);
       if (parts[0] === "api" && parts[1] === "ambiance" && req.method === "GET") return await ambiance(res, parts[2]);
       if (parts[0] === "api" && parts[1] === "jeux") return await jeux(req, res, parts.slice(2));
       if (url.pathname === "/api/couts" && req.method === "GET") return sendJson(res, 200, { mode: claude, tarifVoix, soirees: couts?.lire() || [] });

@@ -403,4 +403,5 @@ export const DE = {
   "Sinon, le texte seulement : un téléphone lit, les autres suivent.": "Sonst nur der Text: Ein Telefon liest vor, die anderen lesen mit.",
   "Une carte a été lue à la table : elle est dans l'historique": "Am Tisch wurde eine Karte gelesen: Sie ist im Verlauf",
   "Carte de la table": "Karte vom Tisch",
+  "bibliothèque": "Bibliothek",
 };

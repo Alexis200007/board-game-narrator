@@ -71,5 +71,5 @@ test("espagnol et allemand : tous les textes, mêmes valeurs ; consignes et voix
   }
   assert.match(summarySystem("es"), /Anteriormente…/);
   assert.notEqual(defaultRoles("es").narrateur, undefined);
-  assert.equal(castVoiceOptions([], "de")[0].name, "George, Erzähler");
+  assert.equal(castVoiceOptions([], "de")[0].name, "Alexander, Erzähler");
 });

@@ -58,6 +58,14 @@ export async function synthesize(text, voiceId, { rapide = false } = {}) {
   return blob;
 }
 
+/** Voix natives de la bibliothèque ElevenLabs pour la langue de l'app. */
+export async function listLibrary() {
+  const res = await fetch(`api/voix/bibliotheque?langue=${langue}`);
+  if (!res.ok) throw await apiError(res);
+  const data = await res.json();
+  return Array.isArray(data.voices) ? data.voices : [];
+}
+
 export async function listVoices() {
   const res = await fetch("api/voix");
   if (!res.ok) throw await apiError(res);
