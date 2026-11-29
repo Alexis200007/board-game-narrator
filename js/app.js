@@ -1537,7 +1537,7 @@ function openHistorique(partieId = null) {
 }
 
 // Exporter une partie : le texte (cartes, résumé, questions) ou l'audio des cartes, en souvenir.
-const nomFichier = (p, n, ext) => `${`${currentGame.nom}-${t("partie")}-${n}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").toLowerCase()}.${ext}`;
+const nomFichier = (p, n, ext) => `${`${currentGame.nom}-${t("partie")}-${n}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w-]+/g, "-").replace(/-+/g, "-").toLowerCase()}.${ext}`;
 async function partager(blob, nom) {
   const fichier = new File([blob], nom, { type: blob.type });
   if (navigator.canShare?.({ files: [fichier] })) {
