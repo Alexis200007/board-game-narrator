@@ -3,7 +3,7 @@ import { createEcran } from "./ecran.js";
 import { afficherCouts } from "./couts.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { t, tErreur, langue, enTeteLangue, traduirePage } from "./i18n.js";
-import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions } from "./voices.js";
+import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees } from "./voices.js";
 import { analyzeImage } from "./claude.js";
 import { synthesize, listVoices, ttsText } from "./tts.js";
 import { createPlayer } from "./player.js";
@@ -24,6 +24,11 @@ let settings = loadSettings();
 if (settings.langue !== langue) { settings.langue = langue; saveSettings(settings); }
 // Distribution française par défaut (voir js/voices.js) ; les choix des réglages la remplacent rôle par rôle.
 if (!settings.voices.narrateur) { settings.voices = defaultRoles(langue); saveSettings(settings); }
+// Voix retirées (trop faible, supprimée) : remplacées une fois pour toutes sur ce téléphone.
+{
+  const voix = sansVoixRetirees(settings.voices);
+  if (JSON.stringify(voix) !== JSON.stringify(settings.voices)) { settings.voices = voix; saveSettings(settings); }
+}
 let analysis = null;
 let segmentVoices = [];
 let lastJob = null; // { img, crop } pour « Réessayer »

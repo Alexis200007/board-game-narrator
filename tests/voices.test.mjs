@@ -98,3 +98,15 @@ test("options de voix : distribution française puis voix du compte, sans doublo
   assert.equal(new Set(opts.map((o) => o.voice_id)).size, opts.length);
   assert.ok(opts.some((o) => o.voice_id === "JBFqnCBsd6RMkjVDRZzb"));
 });
+
+test("voix retirées : remplacées dans les réglages, les personnages et le serveur", async () => {
+  const { sansVoixRetirees, VOIX_RETIREES, createCaster: cc, FRENCH_CAST: fc } = await import("../js/voices.js");
+  const morgane = "ZYOBieLaunTiQrTrvNQq", lucie = "KmqhNPEmmOndTBOPk4mJ";
+  const anciens = { narrateur: "N", regle: "R", creature: "C", homme: ["H"], femme: [morgane, "K7gx0ylJdff0yjM2uVQS", "Yx2a8qp2EqI9c5i8MzBo", lucie] };
+  assert.deepEqual(sansVoixRetirees(anciens).femme, fc.femme.map((v) => v.id));
+  assert.deepEqual(sansVoixRetirees({ ...anciens, femme: [morgane, "X"] }).femme, [VOIX_RETIREES[morgane], "X"]);
+  const c = cc(sansVoixRetirees(anciens), { assigned: { muzgel: morgane }, counters: { homme: 0, femme: 1 } });
+  assert.equal(c.voiceFor({ role: "personnage", personnage: "MuzGel", genre: "femme" }), VOIX_RETIREES[morgane]);
+  for (const id of Object.keys(VOIX_RETIREES)) assert.ok(!fc.femme.some((v) => v.id === id));
+  assert.equal(fallbackVoiceFor(lucie), VOIX_RETIREES[lucie]);
+});

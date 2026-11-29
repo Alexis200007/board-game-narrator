@@ -12,7 +12,7 @@ import { LABELS } from "./prompts-en.mjs";
 import { MODELE_VOIX, MODELE_RAPIDE } from "./eleven.mjs";
 import { createConversations } from "./direct.mjs";
 import { lireReferences, createFiltreReferences } from "./references.mjs";
-import { fallbackVoiceFor } from "../js/voices.js";
+import { fallbackVoiceFor, voixActuelle } from "../js/voices.js";
 import { extractPdfText, planLivret, ocrBatches } from "./livret-pdf.mjs";
 
 const pagesLabel = (pages) => (pages.length === 1 ? `p. ${pages[0]}` : `p. ${pages[0]}–${pages.at(-1)}`);
@@ -173,7 +173,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     if (!tts) return sendJson(res, 503, { erreur: NO_TTS });
     const payload = await readJson(req);
     const text = typeof payload?.text === "string" ? payload.text.trim() : "";
-    const voiceId = typeof payload?.voiceId === "string" ? payload.voiceId : "";
+    const voiceId = typeof payload?.voiceId === "string" ? voixActuelle(payload.voiceId) : "";
     if (!text || !voiceId) return sendJson(res, 400, { erreur: "Texte ou voix manquant." });
     const langue = langueDe(req);
     const rapide = payload?.rapide === true; // assistant vocal
@@ -197,7 +197,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     if (!tts) return sendJson(res, 503, { erreur: NO_TTS });
     const p = await readJson(req);
     const text = typeof p?.text === "string" ? p.text.trim().slice(0, 1500) : "";
-    const voiceId = typeof p?.voiceId === "string" ? p.voiceId : "";
+    const voiceId = typeof p?.voiceId === "string" ? voixActuelle(p.voiceId) : "";
     if (!text || !voiceId) return sendJson(res, 400, { erreur: "Texte ou voix manquant." });
     let flux;
     try {

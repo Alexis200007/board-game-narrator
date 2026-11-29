@@ -32,7 +32,7 @@ export function pickDefaultVoices(voiceList) {
  * `saved` = résultat d'un toJSON() précédent, pour reprendre la partie.
  */
 export function createCaster(roles, saved) {
-  let assigned = { ...(saved?.assigned || {}) };
+  let assigned = Object.fromEntries(Object.entries(saved?.assigned || {}).map(([nom, id]) => [nom, voixActuelle(id)]));
   let counters = { homme: 0, femme: 0, ...(saved?.counters || {}) };
 
   function nextFrom(genre) {
@@ -76,13 +76,35 @@ export const FRENCH_CAST = {
     { id: "Xgb3SR8idOHy8scGICeJ", name: "Kevin, jeune et sérieux" },
     { id: "GFj5Qf6cNQ3Lgp8VKBwc", name: "Olivier, vieil excentrique" },
   ],
+  // Choisies le 2026-11-28 sur les mêmes répliques : voix claires, au niveau du narrateur.
   femme: [
-    { id: "ZYOBieLaunTiQrTrvNQq", name: "Morgane, très expressive" },
-    { id: "K7gx0ylJdff0yjM2uVQS", name: "Jeanne Mance, claire (Québec)" },
     { id: "Yx2a8qp2EqI9c5i8MzBo", name: "Philippine, dynamique" },
-    { id: "KmqhNPEmmOndTBOPk4mJ", name: "Lucie, douce" },
+    { id: "K7gx0ylJdff0yjM2uVQS", name: "Jeanne Mance, claire (Québec)" },
+    { id: "x10MLxaAmShMYt7vs7pl", name: "Maevys, jeune et douce" },
+    { id: "sANWqF1bCMzR6eyZbCGw", name: "Marie, chaleureuse" },
   ],
 };
+
+// Voix retirées de la distribution, et leur remplaçante.
+export const VOIX_RETIREES = {
+  ZYOBieLaunTiQrTrvNQq: "Yx2a8qp2EqI9c5i8MzBo", // Morgane : environ 11 dB plus bas que le narrateur, faible au haut-parleur
+  KmqhNPEmmOndTBOPk4mJ: "sANWqF1bCMzR6eyZbCGw", // Lucie : n'existe plus chez ElevenLabs
+};
+export const voixActuelle = (id) => VOIX_RETIREES[id] || id;
+const ANCIENNES_FEMMES = ["ZYOBieLaunTiQrTrvNQq", "K7gx0ylJdff0yjM2uVQS", "Yx2a8qp2EqI9c5i8MzBo", "KmqhNPEmmOndTBOPk4mJ"];
+
+/** Réglages de voix sans voix retirée. L'ancienne liste féminine par défaut devient la nouvelle. */
+export function sansVoixRetirees(roles) {
+  if (!roles) return roles;
+  const liste = (l) => (Array.isArray(l) ? [...new Set(l.map(voixActuelle))] : l);
+  const ancienne = Array.isArray(roles.femme) && roles.femme.length === ANCIENNES_FEMMES.length && ANCIENNES_FEMMES.every((id) => roles.femme.includes(id));
+  return {
+    ...roles,
+    narrateur: voixActuelle(roles.narrateur), regle: voixActuelle(roles.regle), creature: voixActuelle(roles.creature),
+    homme: liste(roles.homme),
+    femme: ancienne ? FRENCH_CAST.femme.map((v) => v.id) : liste(roles.femme),
+  };
+}
 
 // Default English cast: ElevenLabs premade voices, available on every plan.
 export const ENGLISH_CAST = {
@@ -126,6 +148,7 @@ export function defaultRoles(langue = "fr") {
 
 /** Voix premade équivalente, ou null si la voix est déjà une voix de secours. */
 export function fallbackVoiceFor(voiceId) {
+  if (VOIX_RETIREES[voiceId]) return VOIX_RETIREES[voiceId];
   if (Object.values(PREMADE).includes(voiceId)) return null;
   for (const role of ["narrateur", "regle", "creature"]) if (FRENCH_CAST[role].id === voiceId) return PREMADE[role];
   for (const g of ["homme", "femme"]) if (FRENCH_CAST[g].some((v) => v.id === voiceId)) return PREMADE[g];
