@@ -351,4 +351,11 @@ export const ES = {
   "Cartes, réponses et fiches en plus gros": "Cartas, respuestas y fichas en letra más grande",
   "Contraste renforcé": "Más contraste",
   "Textes plus foncés sur le papier, plus clairs sur le feutre": "Texto más oscuro sobre el papel y más claro sobre el fondo verde",
+  "Décision": "Decisión",
+  "Décision de votre groupe": "Decisión de tu grupo",
+  "L'appliquer aux prochaines réponses ?": "¿Aplicarla a las próximas respuestas?",
+  "Elle deviendra une décision de votre groupe, toujours signalée comme telle. Tu pourras la retirer dans « Le jeu ».": "Será una decisión de tu grupo, siempre señalada como tal. Puedes quitarla en “El juego”.",
+  "Appliquer": "Aplicar",
+  "« {question} » : {reponse}": "“{question}”: {reponse}",
+  "Décision du groupe enregistrée": "Decisión del grupo guardada",
 };

@@ -1009,7 +1009,10 @@ function renderMaison(g, groupe) {
   $("maison-titre").textContent = g.groupes.length > 1 ? t("Règles maison de « {nom} »", { nom: groupe.nom }) : t("Règles maison");
   $("jeu-maison").replaceChildren(...(regles.length ? regles.map((r) => {
     const li = document.createElement("li");
-    li.append(Object.assign(document.createElement("span"), { className: "grow", textContent: frenchSpacing(r.texte) }), removeButton(t("Retirer {nom}", { nom: r.texte }), async () => {
+    const nom = Object.assign(document.createElement("span"), { className: "grow" });
+    if (r.decision) nom.append(Object.assign(document.createElement("span"), { className: "tag-livret", textContent: t("Décision") }));
+    nom.append(frenchSpacing(r.texte));
+    li.append(nom, removeButton(t("Retirer {nom}", { nom: r.texte }), async () => {
       if (!await demander({ titre: t("Retirer cette règle maison ?"), texte: r.texte, oui: t("Retirer"), danger: true })) return;
       try { await jeuxApi.retirerMaison(g.id, groupe.id, r.id); await refreshGame(); avis(t("Règle maison retirée")); } catch (err) { showError(err.message, false); }
     }));
@@ -1438,18 +1441,27 @@ function boutonFaux(question, reponse) {
   b.addEventListener("click", async () => {
     const attendu = await demander({ titre: t("Quelle est la bonne réponse ?"), texte: t("Elle servira à tester l'app. Elle ne change pas les prochaines réponses."), oui: t("Enregistrer"), champ: "", max: 500 });
     if (!attendu) return;
-    try { await jeuxApi.signaler(g.id, { question, reponse, attendu }); b.remove(); avis(t("Merci, c'est noté")); } catch (err) { showError(err.message, false); }
+    try { await jeuxApi.signaler(g.id, { question, reponse, attendu }); b.remove(); } catch (err) { return showError(err.message, false); }
+    // La bonne réponse peut aussi guider les prochaines réponses du groupe, toujours signalée comme sa décision.
+    const groupe = currentGroupe();
+    if (!await demander({ titre: t("L'appliquer aux prochaines réponses ?"), texte: t("Elle deviendra une décision de votre groupe, toujours signalée comme telle. Tu pourras la retirer dans « Le jeu »."), oui: t("Appliquer") })) return avis(t("Merci, c'est noté"));
+    try {
+      await jeuxApi.ajouterMaison(g.id, groupe.id, t("« {question} » : {reponse}", { question, reponse: attendu }), true);
+      await refreshGame();
+      avis(t("Décision du groupe enregistrée"));
+    } catch (err) { showError(err.message, false); }
   });
   return b;
 }
-/** Règle maison citée par une réponse : toujours montrée à part, comme règle du groupe. */
-function blocMaison(maison) {
+/** Règle maison ou décision du groupe citée par une réponse : toujours montrée à part. */
+function blocMaison(maison, titre = t("Règle maison de votre groupe")) {
   const d = Object.assign(document.createElement("div"), { className: "maison" });
-  d.append(Object.assign(document.createElement("strong"), { textContent: t("Règle maison de votre groupe") }),
+  d.append(Object.assign(document.createElement("strong"), { textContent: titre }),
     ...maison.map((m) => Object.assign(document.createElement("p"), { textContent: frenchSpacing(m) })));
   return d;
 }
-function msgAide(texte = "", refs = [], question = "", maison = []) {
+const blocDecisions = (decisions) => blocMaison(decisions, t("Décision de votre groupe"));
+function msgAide(texte = "", refs = [], question = "", maison = [], decisions = []) {
   const li = Object.assign(document.createElement("li"), { className: "msg aide" });
   const sig = Object.assign(document.createElement("div"), { className: "signature" });
   sig.innerHTML = `<span class="avatar">${ICONE_LIVRE}</span>`;
@@ -1457,6 +1469,7 @@ function msgAide(texte = "", refs = [], question = "", maison = []) {
   const corps = Object.assign(document.createElement("div"), { className: "texte", textContent: frenchSpacing(texte) });
   li.append(sig, corps);
   if (maison?.length) li.append(blocMaison(maison));
+  if (decisions?.length) li.append(blocDecisions(decisions));
   if (refs.length) li.append(blocPages(refs));
   if (question) li.append(boutonFaux(question, texte));
   chat().append(li);
@@ -1521,7 +1534,7 @@ function openRegles() {
   let question = "";
   for (const m of discussion) {
     if (m.role === "joueur") msgJoueur(question = m.texte, m.photo || null);
-    else msgAide(m.texte, m.refs, question, m.maison);
+    else msgAide(m.texte, m.refs, question, m.maison, m.decisions);
   }
   if (!discussion.length) accueilChat();
   show("regles");
@@ -1572,7 +1585,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
   try {
     const image = photo ? await enBase64(photo.blob) : null;
     const envoi = flux || ((recevoir) => jeuxApi.questionFlux(currentGame.id, currentGroupe().id, currentPartie().id, question, settings.model, recevoir, image));
-    const { reponse, refs, maison = [] } = await envoi((morceau) => {
+    const { reponse, refs, maison = [], decisions = [] } = await envoi((morceau) => {
       if (!commence) { commence = true; corps.textContent = ""; rep.classList.add("ecrit"); }
       flot.ajouter(morceau);
       onTexte(morceau);
@@ -1584,6 +1597,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
       corps.textContent = frenchSpacing(reponse);
       const suivre = presDuBas();
       if (maison.length) rep.append(blocMaison(maison));
+      if (decisions.length) rep.append(blocDecisions(decisions));
       if (refs.length) rep.append(blocPages(refs));
       if (reponse) rep.append(boutonFaux(question, reponse));
       if (suivre && !$("view-regles").hidden) versLeBas(true);

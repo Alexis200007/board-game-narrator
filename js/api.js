@@ -45,7 +45,7 @@ async function lireFlux(url, json, onMorceau) {
       const m = JSON.parse(l);
       if (m.morceau) onMorceau(m.morceau);
       if (m.erreur) throw new Error(tErreur(m.erreur));
-      if (m.fin) return { reponse: m.reponse, refs: m.refs || [], maison: m.maison || [] };
+      if (m.fin) return { reponse: m.reponse, refs: m.refs || [], maison: m.maison || [], decisions: m.decisions || [] };
     }
   }
   throw new Error(t("La réponse a été coupée. Réessaie."));
@@ -66,7 +66,7 @@ export const jeuxApi = {
     api(`api/jeux/${id}/livret?titre=${encodeURIComponent(titre)}&modele=${encodeURIComponent(modele)}${cible === "faq" ? "&genre=faq" : cible.startsWith("ext:") ? `&extension=${encodeURIComponent(cible.slice(4))}` : ""}`, { method: "POST", body: blob, headers: { "Content-Type": type } }),
   creerExtension: (id, nom, groupe) => api(`api/jeux/${id}/extensions`, { method: "POST", json: { nom, groupe } }),
   extensionsGroupe: (id, groupe, actives) => api(`api/jeux/${id}/groupes/${groupe}/extensions`, { method: "PUT", json: { actives } }),
-  ajouterMaison: (id, groupe, texte) => api(`api/jeux/${id}/maison`, { method: "POST", json: { groupe, texte } }),
+  ajouterMaison: (id, groupe, texte, decision = false) => api(`api/jeux/${id}/maison`, { method: "POST", json: { groupe, texte, ...(decision ? { decision } : {}) } }),
   retirerMaison: (id, groupe, regle) => api(`api/jeux/${id}/maison/${regle}?groupe=${encodeURIComponent(groupe)}`, { method: "DELETE" }),
   travaux: (id) => api(`api/jeux/${id}/travaux`).then((d) => d.travaux),
   aide: (id) => api(`api/jeux/${id}/aide`),

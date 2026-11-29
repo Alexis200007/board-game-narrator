@@ -35,19 +35,20 @@ const MAISON = /\[\[\s*M(\d+)\s*\]\]/gi;
 
 /** Règles maison citées par la réponse ([[M1]]) : rendues à part, pour être toujours montrées comme telles. */
 export function lireMaison(texte, regles = []) {
-  const maison = [];
+  const maison = [], decisions = [];
   for (const [, n] of texte.matchAll(MAISON)) {
     const r = regles[Number(n) - 1];
-    if (r && !maison.includes(r.texte)) maison.push(r.texte);
+    const liste = r?.decision ? decisions : maison;
+    if (r && !liste.includes(r.texte)) liste.push(r.texte);
   }
-  return { texte: texte.replace(MAISON, "").replace(/[ \t]+\n/g, "\n").trim(), maison };
+  return { texte: texte.replace(MAISON, "").replace(/[ \t]+\n/g, "\n").trim(), maison, decisions };
 }
 
 /** Réponse de Claude → texte affiché, pages citées et règles maison citées. */
 export function lireReponse(texte, livret = [], regles = []) {
   const m = lireMaison(texte, regles);
   const { texte: propre, refs } = lireReferences(m.texte, livret);
-  return { texte: propre, extra: { ...(refs.length ? { refs } : {}), ...(m.maison.length ? { maison: m.maison } : {}) } };
+  return { texte: propre, extra: { ...(refs.length ? { refs } : {}), ...(m.maison.length ? { maison: m.maison } : {}), ...(m.decisions.length ? { decisions: m.decisions } : {}) } };
 }
 
 /** Retient la marque pendant que la réponse s'écrit. Un saut de ligne part à sa place : la dernière phrase peut être lue tout de suite. */

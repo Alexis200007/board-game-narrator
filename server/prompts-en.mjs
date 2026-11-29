@@ -10,7 +10,8 @@ If the rulebook contains the rule that answers, finish with a marker on its own 
 
 const SOURCES = `
 Parts of the rulebook marked OFFICIAL FAQ / ERRATA correct the rules: when they contradict the rulebook, they win, and say so. Parts marked EXPANSION are part of this group's game.
-The group's house rules, if any, are chosen by the players and are not official. If one of them changes the answer, give the official rule, then say clearly what your house rule changes, and add its marker, for example [[M1]], on its own line at the end. Never present a house rule as official.`;
+The group's house rules, if any, are chosen by the players and are not official. If one of them changes the answer, give the official rule, then say clearly what your house rule changes, and add its marker, for example [[M1]], on its own line at the end. Never present a house rule as official.
+A line marked GROUP RULING is how the group settled an official rule that was misread: follow it when it applies, say it is your group's ruling and add its marker the same way.`;
 
 const VOICE = `
 The question was asked out loud and your answer will be read by a synthetic voice: answer in 1 to 3 short, natural sentences, answer first. No lists, parentheses, symbols or abbreviations. Don't cite a section unless asked. The transcript may contain mistakes: work out the game term that was meant.`;
@@ -66,7 +67,7 @@ export const LABELS = {
     coupeAvant: "[Le joueur t'a coupé avant d'entendre ta réponse : ce qui suit complète ou remplace sa question.]\n",
     journal: "JOURNAL ACTUEL", nouveaux: "TEXTES LUS DEPUIS",
     faq: "FAQ / ERRATA OFFICIELS", extension: (n) => `EXTENSION « ${n} »`,
-    maison: "RÈGLES MAISON DU GROUPE (choisies par les joueurs, pas officielles)",
+    maison: "RÈGLES MAISON DU GROUPE (choisies par les joueurs, pas officielles)", decision: "DÉCISION DU GROUPE",
   },
   en: {
     jeu: "Game", livret: "RULEBOOK", glossaire: "GAME GLOSSARY", carte: "LAST CARD READ (translated)", echanges: "PREVIOUS EXCHANGES",
@@ -81,7 +82,7 @@ export const LABELS = {
     coupeAvant: "[The player interrupted you before hearing your answer: what follows completes or replaces their question.]\n",
     journal: "CURRENT JOURNAL", nouveaux: "TEXTS READ SINCE",
     faq: "OFFICIAL FAQ / ERRATA", extension: (n) => `EXPANSION "${n}"`,
-    maison: "THE GROUP'S HOUSE RULES (chosen by the players, not official)",
+    maison: "THE GROUP'S HOUSE RULES (chosen by the players, not official)", decision: "GROUP RULING",
   },
 };
 

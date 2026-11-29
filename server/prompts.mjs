@@ -4,11 +4,12 @@ import { LABELS, rulesQuestionEn, directEn, summaryEn, aideEn, journalEn } from 
 
 const SOURCES = `
 Les parties du livret marquées FAQ / ERRATA OFFICIELS corrigent les règles : quand elles contredisent le livret, elles l'emportent, et dis-le. Les parties marquées EXTENSION font partie du jeu de ce groupe.
-Les règles maison du groupe, s'il y en a, sont choisies par les joueurs et ne sont pas officielles. Si l'une d'elles change la réponse, donne la règle officielle, puis dis clairement ce que change votre règle maison, et ajoute sa marque, par exemple [[M1]], sur sa propre ligne à la fin. Ne présente jamais une règle maison comme officielle.`;
+Les règles maison du groupe, s'il y en a, sont choisies par les joueurs et ne sont pas officielles. Si l'une d'elles change la réponse, donne la règle officielle, puis dis clairement ce que change votre règle maison, et ajoute sa marque, par exemple [[M1]], sur sa propre ligne à la fin. Ne présente jamais une règle maison comme officielle.
+Une ligne marquée DÉCISION DU GROUPE est la façon dont le groupe a tranché une règle officielle mal comprise : suis-la quand elle s'applique, dis que c'est la décision de votre groupe et ajoute sa marque de la même façon.`;
 
 /** Règles maison du groupe, numérotées pour que Claude puisse les citer ([[M1]]). */
 export function texteMaison(maison = [], langue = "fr") {
-  return maison.length ? `\n\n${LABELS[langue].maison} :\n${maison.map((r, i) => `[M${i + 1}] ${r.texte}`).join("\n")}` : "";
+  return maison.length ? `\n\n${LABELS[langue].maison} :\n${maison.map((r, i) => `[M${i + 1}] ${r.decision ? `${LABELS[langue].decision} : ` : ""}${r.texte}`).join("\n")}` : "";
 }
 
 export const RULES_EXTRACT_SYSTEM = `On te donne une page (photo ou PDF) du livret de règles d'un jeu de société, souvent en anglais.

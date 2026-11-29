@@ -338,9 +338,10 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     // Règles maison d'un groupe : toujours montrées comme telles dans les réponses.
     if (sub === "maison" && req.method === "POST" && !arg) {
       const p = await readJson(req);
-      const texte = String(p.texte || "").trim().slice(0, 400);
+      const texte = String(p.texte || "").trim().slice(0, 900);
       if (!texte) return sendJson(res, 400, { erreur: "Écris la règle maison." });
-      const regle = { id: randomUUID().slice(0, 8), texte };
+      // decision : une règle officielle telle que le groupe l'a tranchée (depuis « Réponse fausse ? »).
+      const regle = { id: randomUUID().slice(0, 8), texte, ...(p.decision === true ? { decision: true } : {}) };
       await store.update(id, (j) => { const g = findGroupe(j, p.groupe); (g.reglesMaison ||= []).push(regle); return j; });
       return sendJson(res, 200, regle);
     }

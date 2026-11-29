@@ -351,4 +351,11 @@ export const DE = {
   "Cartes, réponses et fiches en plus gros": "Karten, Antworten und Übersichten in größerer Schrift",
   "Contraste renforcé": "Stärkerer Kontrast",
   "Textes plus foncés sur le papier, plus clairs sur le feutre": "Dunklerer Text auf Papier, hellerer auf dem grünen Hintergrund",
+  "Décision": "Entscheidung",
+  "Décision de votre groupe": "Entscheidung eurer Gruppe",
+  "L'appliquer aux prochaines réponses ?": "Für künftige Antworten übernehmen?",
+  "Elle deviendra une décision de votre groupe, toujours signalée comme telle. Tu pourras la retirer dans « Le jeu ».": "Sie wird zur Entscheidung eurer Gruppe und immer als solche gekennzeichnet. Du kannst sie unter „Das Spiel“ entfernen.",
+  "Appliquer": "Übernehmen",
+  "« {question} » : {reponse}": "„{question}“: {reponse}",
+  "Décision du groupe enregistrée": "Entscheidung der Gruppe gespeichert",
 };

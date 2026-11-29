@@ -367,4 +367,11 @@ export const EN = {
   "Cartes, réponses et fiches en plus gros": "Cards, answers and reference sheets in larger type",
   "Contraste renforcé": "Stronger contrast",
   "Textes plus foncés sur le papier, plus clairs sur le feutre": "Darker text on paper, lighter text on the green",
+  "Décision": "Ruling",
+  "Décision de votre groupe": "Your group's ruling",
+  "L'appliquer aux prochaines réponses ?": "Apply it to future answers?",
+  "Elle deviendra une décision de votre groupe, toujours signalée comme telle. Tu pourras la retirer dans « Le jeu ».": "It will become your group's ruling, always marked as such. You can remove it under “Game”.",
+  "Appliquer": "Apply",
+  "« {question} » : {reponse}": "“{question}”: {reponse}",
+  "Décision du groupe enregistrée": "Group ruling saved",
 };

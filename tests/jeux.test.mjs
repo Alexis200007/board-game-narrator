@@ -566,3 +566,19 @@ test("nouvelle discussion : les échanges d'avant ne sont plus envoyés, mais re
     assert.equal(partie.debutDiscussion, 4);
   });
 });
+
+test("décision du groupe : envoyée marquée comme telle, rendue à part des règles maison", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, text: "Selon votre décision, oui.\n[[M2]]" }; };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    await post(`/api/jeux/${jeu.id}/maison`, { texte: "On pioche deux cartes." });
+    await post(`/api/jeux/${jeu.id}/maison`, { texte: "« Peut-on attaquer épuisé ? » : Non.", decision: true });
+    const r = await post(`/api/jeux/${jeu.id}/question`, { question: "Épuisé, j'attaque ?" });
+    assert.match(calls.at(-1).content[0].text, /\[M2\] DÉCISION DU GROUPE : « Peut-on attaquer épuisé \? » : Non\./);
+    assert.match(calls.at(-1).system, /DÉCISION DU GROUPE/);
+    assert.deepEqual(r.body.decisions, ["« Peut-on attaquer épuisé ? » : Non."]);
+    assert.equal(r.body.maison, undefined);
+    assert.equal((await api(`/api/jeux/${jeu.id}`)).body.groupes[0].reglesMaison[1].decision, true);
+  });
+});
