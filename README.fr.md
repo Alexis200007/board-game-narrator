@@ -2,7 +2,7 @@
 
 *[English version](README.md)*
 
-Prends en photo une carte, une règle ou un passage d'histoire d'un jeu. L'app le traduit (en français ou en anglais, au choix dans les réglages) et le lit à voix haute, avec une voix différente pour chaque personnage.
+Prends en photo une carte, une règle ou un passage d'histoire d'un jeu. L'app le traduit (en français, anglais, espagnol ou allemand, au choix dans les réglages) et le lit à voix haute, avec une voix différente pour chaque personnage.
 
 | Photographier une carte | L'écouter | Poser une question | Savoir quoi faire |
 |:---:|:---:|:---:|:---:|
@@ -20,6 +20,12 @@ L'app tourne sur ton ordinateur et tu l'ouvres sur l'iPhone par Tailscale. La tr
 - **Aide-mémoire** : le bouton « Mon tour » ouvre une fiche en français (tour, actions, fin de partie), préparée une fois par jeu à partir du livret et gardée avec le jeu. Chaque section peut être écoutée.
 - **Historique** : les cartes déjà lues, partie par partie, à relire sans repayer.
 - **Précédemment…** : au début d'une nouvelle partie, le narrateur résume la précédente.
+- **Journal de campagne** (en haut de l'historique) : personnages, lieux, promesses et questions ouvertes, tirés seulement des cartes déjà lues.
+- **Long passage** : « Le texte continue ? » ajoute jusqu'à 4 photos, lues comme un seul texte.
+- **Qu'est-ce que c'est ?** : dans Règles, l'appareil photo joint une photo de carte ou de jeton à la question.
+- **Voix au choix** : touche le nom d'un personnage pendant la lecture (ou « Le jeu » → Voix des personnages) pour lui donner une autre voix.
+- **Règles maison, FAQ et extensions** : chaque groupe a ses règles maison, toujours signalées comme telles. La FAQ et l'errata officiels passent avant le livret. Les pages d'une extension ne servent qu'aux groupes qui l'activent.
+- **Sans connexion** : les cartes déjà écoutées sur un téléphone se réécoutent sans réseau. Après un appel ou un changement d'app, la lecture reprend un peu avant l'endroit coupé.
 - **Ambiance sonore** sous la narration. Elle se coupe dans les réglages.
 
 Toutes les données sont dans `data/` sur l'ordinateur (`data/jeux/` pour les profils, `data/audio/` pour le cache des voix et des ambiances).

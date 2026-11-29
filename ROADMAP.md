@@ -9,8 +9,8 @@ Size: **S** about a day, **M** a few days, **L** a week or more.
 | Feature | Why | Size |
 |---|---|---|
 | ✅ Keep the screen on while reading and in voice chat | The phone sleeping cuts the story. Home-screen web apps need iOS 18.4 or later | S |
-| Replay cards already read without a connection | Lost service and no downloads are top complaints about narration apps | M |
-| Resume reading after a call or an app switch | Same complaint: audio that won't restart | M |
+| ✅ Replay cards already read without a connection | Lost service and no downloads are top complaints about narration apps | M |
+| ✅ Resume reading after a call or an app switch | Same complaint: audio that won't restart | M |
 | ✅ Cost meter: per card, per question, per evening | Know what an evening uses | S |
 
 Done when a full evening runs on two phones with no lost card and a known cost.
@@ -20,9 +20,9 @@ Done when a full evening runs on two phones with no lost card and a known cost.
 | Feature | Why | Size |
 |---|---|---|
 | ✅ Rules test set (`npm run evaluer`): known questions, checked page and answer | Wrong answers given with confidence are the main criticism of AI rules help | M |
-| Official FAQ and errata as a separate source, which wins over the rulebook | The rulebook alone gives outdated answers | M |
-| Expansions you switch on per group | Answers must match what is on the table | M |
-| House rules, always labelled as such | Keeps "official" and "ours" apart | S |
+| ✅ Official FAQ and errata as a separate source, which wins over the rulebook | The rulebook alone gives outdated answers | M |
+| ✅ Expansions you switch on per group | Answers must match what is on the table | M |
+| ✅ House rules, always labelled as such | Keeps "official" and "ours" apart | S |
 | ✅ "Wrong answer?" button that saves the case to the test set | Quality improves with use | S |
 
 Done when the test set passes at an agreed rate on three very different games.
@@ -31,8 +31,8 @@ Done when the test set passes at an agreed rate on three very different games.
 
 | Feature | Why | Size |
 |---|---|---|
-| Several photos in a row for long story passages | One book page is rarely the whole scene | M |
-| "What is this?": photograph a card or token and ask | Already offered elsewhere; natural next to our reader | M |
+| ✅ Several photos in a row for long story passages | One book page is rarely the whole scene | M |
+| ✅ "What is this?": photograph a card or token and ask | Already offered elsewhere; natural next to our reader | M |
 | Larger text, stronger contrast, full VoiceOver pass | Many players can't read small cards; tests need real users | M |
 | Teach me: short spoken lesson before the first game, with questions | Builds on "My turn" | M |
 | Guided setup, step by step, with page pictures | Not found in the apps surveyed | M |
@@ -44,16 +44,17 @@ Done when someone new can set up and start a game without reading the rulebook.
 
 | Feature | Why | Size |
 |---|---|---|
-| Campaign journal: characters, places, promises, open questions | Extends "Previously…" | M |
+| ✅ Campaign journal: characters, places, promises, open questions | Extends "Previously…" | M |
 | Ask the story: "Who was Maren?", without spoilers | Only from cards already read | M |
 | Export a session as text or audio | A souvenir, for private use | M |
-| Choose a character's voice by hand | Players care about voices | S |
+| ✅ Choose a character's voice by hand | Players care about voices | S |
 
 ## 5. Other languages
 
 | Feature | Why | Size |
 |---|---|---|
-| Spanish, then German | Adding a language needs texts, prompts and voices, tested by a native speaker | M each |
+| ✅ Spanish and German: texts, instructions for Claude, premade multilingual voices | Wider audience | M each |
+| Native Spanish and German voices from the voice library, and a check by native speakers | Premade voices speak these languages but weren't made for them | S |
 
 ## Not planned for now
 
