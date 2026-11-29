@@ -2,7 +2,7 @@ import { preparerDeconnexion } from "./acces.js";
 import { createEcran } from "./ecran.js";
 import { afficherCouts } from "./couts.js";
 import { loadSettings, saveSettings } from "./settings.js";
-import { t, tErreur, langue, enTeteLangue, traduirePage } from "./i18n.js";
+import { t, tErreur, langue, enTeteLangue, traduirePage, APPAREIL } from "./i18n.js";
 import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees, voixPourGenre } from "./voices.js";
 import { analyzeImage, enBase64 } from "./claude.js";
 import { synthesize, listVoices, ttsText } from "./tts.js";
@@ -420,8 +420,41 @@ document.addEventListener("visibilitychange", reprendreSiCoupee);
 window.addEventListener("pageshow", reprendreSiCoupee);
 window.addEventListener("focus", reprendreSiCoupee);
 
-/** Affiche une carte traduite et la raconte, avec son ambiance. debut : passage où commencer. */
-function playAnalysis(a, from = "home", titre = t("Lecture"), debut = 0) {
+// ---------- Suivre la table : les cartes lues sur les autres téléphones du groupe ----------
+let fluxTable = null, fluxCle = "";
+function majSuivre() {
+  const groupe = currentGroupe();
+  $("suivre-bloc").hidden = !currentGame;
+  $("set-suivre").checked = Boolean(settings.suivre);
+  $("set-suivre-voix").checked = Boolean(settings.suivreVoix);
+  $("suivre-voix-ligne").hidden = !settings.suivre;
+  const cle = settings.suivre && currentGame && groupe ? `${currentGame.id} ${groupe.id}` : "";
+  if (cle === fluxCle) return;
+  fluxTable?.close();
+  fluxTable = null;
+  fluxCle = cle;
+  if (!cle || typeof EventSource === "undefined") return;
+  const [jeu, gid] = cle.split(" ");
+  fluxTable = new EventSource(`api/jeux/${jeu}/suivre?groupe=${encodeURIComponent(gid)}`);
+  fluxTable.onmessage = (e) => { let lue = null; try { lue = JSON.parse(e.data); } catch { /* ligne illisible */ } if (lue) carteDeLaTable(jeu, lue); };
+}
+async function carteDeLaTable(jeu, lue) {
+  if (lue.auteur && lue.auteur === APPAREIL) return; // la mienne
+  if (currentGame?.id !== jeu) return;
+  refreshGame();
+  // En train de cadrer ou de traduire sa propre carte : on ne l'interrompt pas.
+  if (["crop", "loading"].includes(vueActuelle)) return avis(t("Une carte a été lue à la table : elle est dans l'historique"));
+  try {
+    const a = await jeuxApi.carteTraduite(jeu, lue.groupe, lue.partie, lue.index, settings.model);
+    if (currentGame?.id !== jeu || ["crop", "loading"].includes(vueActuelle)) return;
+    playAnalysis(a, "home", t("Carte de la table"), 0, { muet: !settings.suivreVoix });
+  } catch (err) { showError(err.message, false); }
+}
+$("set-suivre").addEventListener("change", (e) => { settings.suivre = e.target.checked; saveSettings(settings); majSuivre(); });
+$("set-suivre-voix").addEventListener("change", (e) => { settings.suivreVoix = e.target.checked; saveSettings(settings); });
+
+/** Affiche une carte traduite et la raconte, avec son ambiance. debut : passage où commencer. muet : texte seulement. */
+function playAnalysis(a, from = "home", titre = t("Lecture"), debut = 0, { muet = false } = {}) {
   resultReturn = from;
   titreLecture = titre;
   analysis = a;
@@ -430,6 +463,7 @@ function playAnalysis(a, from = "home", titre = t("Lecture"), debut = 0) {
   renderResult();
   show("result");
   const run = ++narrationRun;
+  if (muet) { player.stop(); ambiance.fadeOut(); return; }
   if (settings.ambiance) ambiance.play(analysis.ambiance);
   else ambiance.fadeOut();
   player.playFrom(debut, analysis.segments.length - debut).then(() => {
@@ -809,6 +843,7 @@ function updateHome() {
   // « Précédemment… » au début d'une partie, s'il y a une partie précédente à raconter.
   $("btn-precedemment").hidden = !(precedente?.cartes.length && currentPartie().cartes.length === 0);
   majReprise();
+  majSuivre();
 }
 
 // Choix du jeu : la dernière liste connue s'affiche tout de suite, puis se met à jour.

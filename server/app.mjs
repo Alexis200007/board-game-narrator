@@ -8,6 +8,7 @@ import { AMBIANCES } from "../js/claude.js";
 import { newPartie, newGroupe } from "./store.mjs";
 import { audioKey } from "./audio-cache.mjs";
 import { aSurprisesJeu } from "./prompts.mjs";
+import { ANALYSIS_SCHEMA, analysisSystem } from "../js/claude.js";
 import { journalSystem, JOURNAL_SCHEMA, nettoyerJournal, apprendreSystem, APPRENDRE_SCHEMA, nettoyerApprendre } from "./prompts.mjs";
 import { RULES_EXTRACT_SYSTEM, rulesQuestionSystem, summarySystem, directSystem, livretPourQuestion, texteQuestion, termesPourTranscription, aideSystem, AIDE_SCHEMA, versionLivret, nettoyerAide } from "./prompts.mjs";
 import { LABELS } from "./prompts-en.mjs";
@@ -213,13 +214,32 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     const r = await enqueue(() => runClaude(images, model, jeu ? glossaireDe(jeu, langue) : {}, { langue, onCout: compte("carte") }));
     if (!r.ok) return sendJson(res, 502, { ok: false, erreur: r.erreur });
     if (jeu) {
+      let lue = null;
       await store.update(jeu.id, (g) => {
         for (const { en, fr } of r.data.glossaire || []) if (!(en in glossaireDe(g, langue))) glossaireDe(g, langue)[en] = fr;
-        findPartie(findGroupe(g, url.searchParams.get("groupe")), url.searchParams.get("partie")).cartes.push({ date: new Date().toISOString(), analyse: r.data });
+        const groupe = findGroupe(g, url.searchParams.get("groupe")), partie = findPartie(groupe, url.searchParams.get("partie"));
+        partie.cartes.push({ date: new Date().toISOString(), analyse: r.data, langue });
+        lue = { groupe: groupe.id, partie: partie.id, index: partie.cartes.length - 1, langue, auteur: String(req.headers["x-appareil"] || "").slice(0, 40) };
         return g;
       });
+      annoncer(jeu.id, lue);
     }
     sendJson(res, 200, { ok: true, data: r.data });
+  }
+
+  // « Suivre la table » : chaque téléphone qui suit un groupe reçoit les cartes lues ailleurs (flux d'événements).
+  const suiveurs = new Map(); // jeu → Set de { res, groupe }
+  function annoncer(jeu, lue) {
+    for (const s of suiveurs.get(jeu) || []) if (s.groupe === lue.groupe) s.res.write(`data: ${JSON.stringify(lue)}\n\n`);
+  }
+  function suivre(req, res, jeu, groupe) {
+    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no", Connection: "keep-alive" });
+    res.write(": ok\n\n");
+    const s = { res, groupe };
+    if (!suiveurs.has(jeu)) suiveurs.set(jeu, new Set());
+    suiveurs.get(jeu).add(s);
+    const battement = setInterval(() => res.write(": .\n\n"), 25_000); // garde la connexion ouverte
+    req.on("close", () => { clearInterval(battement); suiveurs.get(jeu)?.delete(s); });
   }
 
   async function parole(req, res) {
@@ -651,6 +671,32 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       });
       if (flux) { envoyer({ fin: true, reponse, ...extra }); return res.end(); }
       return sendJson(res, 200, { reponse, ...extra });
+    }
+
+    if (sub === "suivre" && req.method === "GET") {
+      return suivre(req, res, id, findGroupe(jeu, new URL(req.url, "http://localhost").searchParams.get("groupe")).id);
+    }
+
+    // Une carte lue sur un autre téléphone, dans la langue de celui-ci (traduite une fois, puis gardée).
+    if (sub === "cartes" && arg === "traduire" && req.method === "POST") {
+      const p = await readJson(req);
+      const partie = findGroupe(jeu, p.groupe).parties.find((x) => x.id === p.partie);
+      const carte = partie?.cartes[Number(p.index)];
+      if (!carte) return sendJson(res, 404, { erreur: "Carte introuvable." });
+      if ((carte.langue || "fr") === langue) return sendJson(res, 200, { analyse: carte.analyse });
+      if (carte.traductions?.[langue]) return sendJson(res, 200, { analyse: carte.traductions[langue] });
+      if (!carte.analyse.texte_original) return sendJson(res, 409, { erreur: "Le texte original de cette carte manque." });
+      const r = await enqueue(() => runTask({
+        content: [{ type: "text", text: `${L.texteCarte}\n\n${carte.analyse.texte_original}` }],
+        system: analysisSystem(glossaireDe(jeu, langue), langue), schema: ANALYSIS_SCHEMA, expect: "analysis", model: p.modele || "claude-opus-5", effort: "low", timeoutMs: 120_000, onCout: compte("carte"),
+      }));
+      if (!r.ok) return sendJson(res, 502, { erreur: r.erreur });
+      await store.update(id, (j) => {
+        const c = findGroupe(j, p.groupe).parties.find((x) => x.id === p.partie)?.cartes[Number(p.index)];
+        if (c) (c.traductions ||= {})[langue] = r.data;
+        return j;
+      });
+      return sendJson(res, 200, { analyse: r.data });
     }
 
     // Un terme de jeu touché dans une carte : sa règle, tirée du livret, gardée tant que le livret ne change pas.

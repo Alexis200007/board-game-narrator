@@ -41,7 +41,7 @@ async function withApp(opts, fn) {
     return { status: res.status, body: type.includes("json") ? await res.json() : Buffer.from(await res.arrayBuffer()) };
   };
   const post = (path, obj) => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) });
-  try { await fn({ api, post, store }); } finally { srv.close(); }
+  try { await fn({ api, post, store, base }); } finally { srv.closeAllConnections?.(); srv.close(); }
 }
 
 test("jeux : créer puis lister", async () => {
@@ -654,5 +654,37 @@ test("pas de surprise gâchée : consigne ajoutée, contenu secret fermé jusqu'
     await api(`/api/jeux/${jeu.id}/groupes/${g}/extensions`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actives: [env.id] }) });
     await post(`/api/jeux/${jeu.id}/question`, { question: "x" });
     assert.match(calls.at(-1).content[0].text, /CONTENU DÉBLOQUÉ « Enveloppe A » : Env ===\nSECRET RULE/);
+  });
+});
+
+test("suivre la table : la carte lue est annoncée au groupe, traduite une fois pour une autre langue", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, data: carte("The innkeeper waves.") }; };
+  const runClaude = async () => ({ ok: true, data: carte("L'aubergiste salue.", { texte_original: "The innkeeper waves." }) });
+  await withApp({ runTask, runClaude }, async ({ api, post, base }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    const g = jeu.groupes[0].id;
+    const ctrl = new AbortController();
+    const res = await fetch(`${base}/api/jeux/${jeu.id}/suivre?groupe=${g}`, { signal: ctrl.signal });
+    assert.match(res.headers.get("content-type"), /event-stream/);
+    const lecteur = res.body.getReader();
+    await lecteur.read(); // « : ok »
+    await api(`/api/analyser?jeu=${jeu.id}&groupe=${g}`, { method: "POST", body: "img", headers: { "X-Appareil": "tel-1" } });
+    const { value } = await lecteur.read();
+    const lue = JSON.parse(new TextDecoder().decode(value).replace(/^data: /, ""));
+    assert.deepEqual({ ...lue, partie: undefined }, { groupe: g, partie: undefined, index: 0, langue: "fr", auteur: "tel-1" });
+    ctrl.abort();
+
+    const demande = { groupe: g, partie: lue.partie, index: 0 };
+    const fr = await post(`/api/jeux/${jeu.id}/cartes/traduire`, demande);
+    assert.equal(fr.body.analyse.segments[0].texte_fr, "L'aubergiste salue.");
+    assert.equal(calls.length, 0); // même langue : rien à traduire
+    const en = await api(`/api/jeux/${jeu.id}/cartes/traduire`, { method: "POST", headers: { "Content-Type": "application/json", "X-Langue": "en" }, body: JSON.stringify(demande) });
+    assert.equal(en.body.analyse.segments[0].texte_fr, "The innkeeper waves.");
+    assert.match(calls[0].content[0].text, /No photo this time[^]*The innkeeper waves\./);
+    assert.match(calls[0].system, /only reads English/);
+    await api(`/api/jeux/${jeu.id}/cartes/traduire`, { method: "POST", headers: { "Content-Type": "application/json", "X-Langue": "en" }, body: JSON.stringify(demande) });
+    assert.equal(calls.length, 1); // gardée
+    assert.equal((await post(`/api/jeux/${jeu.id}/cartes/traduire`, { ...demande, index: 5 })).status, 404);
   });
 });

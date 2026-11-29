@@ -411,4 +411,12 @@ export const EN = {
   "Les répliques jamais écoutées seront créées par ElevenLabs et utiliseront des crédits. Garde le fichier pour un usage privé.": "Lines never played before will be created by ElevenLabs and use credits. Keep the file for private use.",
   "Exporter": "Export",
   "Audio : {n} sur {total} cartes…": "Audio: {n} of {total} cards…",
+  "Carte introuvable.": "Card not found.",
+  "Le texte original de cette carte manque.": "This card's original text is missing.",
+  "Suivre la table": "Follow the table",
+  "Les cartes lues sur les autres téléphones du groupe s'affichent ici, dans ta langue.": "Cards read on the group's other phones show up here, in your language.",
+  "Les lire à voix haute aussi": "Read them aloud too",
+  "Sinon, le texte seulement : un téléphone lit, les autres suivent.": "Otherwise text only: one phone reads, the others follow.",
+  "Une carte a été lue à la table : elle est dans l'historique": "A card was read at the table: it's in History",
+  "Carte de la table": "Card from the table",
 };

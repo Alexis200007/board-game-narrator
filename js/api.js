@@ -87,6 +87,7 @@ export const jeuxApi = {
   apprendre: (id) => api(`api/jeux/${id}/apprendre`),
   preparerApprendre: (id, modele) => api(`api/jeux/${id}/apprendre`, { method: "POST", json: { modele } }),
   terme: (id, en, fr, modele) => api(`api/jeux/${id}/terme`, { method: "POST", json: { en, fr, modele } }),
+  carteTraduite: (id, groupe, partie, index, modele) => api(`api/jeux/${id}/cartes/traduire`, { method: "POST", json: { groupe, partie, index, modele } }).then((d) => d.analyse),
   nouvelleDiscussion: (id, groupe, partie) => api(`api/jeux/${id}/discussion`, { method: "POST", json: { groupe, partie } }),
   signaler: (id, cas) => api(`api/jeux/${id}/evaluations`, { method: "POST", json: cas }),
   couts: () => api("api/couts"),

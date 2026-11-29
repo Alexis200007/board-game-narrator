@@ -395,4 +395,12 @@ export const ES = {
   "Les répliques jamais écoutées seront créées par ElevenLabs et utiliseront des crédits. Garde le fichier pour un usage privé.": "Las frases nunca escuchadas las creará ElevenLabs y usarán créditos. Guarda el archivo para uso privado.",
   "Exporter": "Exportar",
   "Audio : {n} sur {total} cartes…": "Audio: {n} de {total} cartas…",
+  "Carte introuvable.": "Carta no encontrada.",
+  "Le texte original de cette carte manque.": "Falta el texto original de esta carta.",
+  "Suivre la table": "Seguir la mesa",
+  "Les cartes lues sur les autres téléphones du groupe s'affichent ici, dans ta langue.": "Las cartas leídas en los otros teléfonos del grupo aparecen aquí, en tu idioma.",
+  "Les lire à voix haute aussi": "Leerlas también en voz alta",
+  "Sinon, le texte seulement : un téléphone lit, les autres suivent.": "Si no, solo el texto: un teléfono lee y los demás siguen.",
+  "Une carte a été lue à la table : elle est dans l'historique": "Se ha leído una carta en la mesa: está en el historial",
+  "Carte de la table": "Carta de la mesa",
 };

@@ -39,8 +39,17 @@ export function tErreur(message, l = langue) {
   return t(message, {}, l);
 }
 
+// Ce téléphone, pour que « Suivre la table » ne lui renvoie pas ses propres cartes.
+function appareil() {
+  try {
+    let id = localStorage.getItem("narrateur-jeux:appareil");
+    if (!id) localStorage.setItem("narrateur-jeux:appareil", (id = Math.random().toString(36).slice(2, 12)));
+    return id;
+  } catch { return ""; }
+}
+export const APPAREIL = typeof localStorage === "undefined" ? "" : appareil();
 /** À joindre à chaque demande : le serveur répond dans cette langue. */
-export const enTeteLangue = { "X-Langue": langue };
+export const enTeteLangue = { "X-Langue": langue, ...(APPAREIL ? { "X-Appareil": APPAREIL } : {}) };
 
 /** Traduit les textes fixes de la page, une fois au démarrage. */
 export function traduirePage() {
