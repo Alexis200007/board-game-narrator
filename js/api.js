@@ -45,7 +45,7 @@ async function lireFlux(url, json, onMorceau) {
       const m = JSON.parse(l);
       if (m.morceau) onMorceau(m.morceau);
       if (m.erreur) throw new Error(tErreur(m.erreur));
-      if (m.fin) return { reponse: m.reponse, refs: m.refs || [] };
+      if (m.fin) return { reponse: m.reponse, refs: m.refs || [], maison: m.maison || [] };
     }
   }
   throw new Error(t("La réponse a été coupée. Réessaie."));
@@ -61,8 +61,13 @@ export const jeuxApi = {
   supprimerGroupe: (id, groupe) => api(`api/jeux/${id}/groupes/${groupe}`, { method: "DELETE" }),
   retirerTerme: (id, en) => api(`api/jeux/${id}/glossaire/${encodeURIComponent(en)}`, { method: "DELETE" }),
   personnages: (id, data) => api(`api/jeux/${id}/personnages`, { method: "PUT", json: data }),
-  ajouterPage: (id, blob, titre, type, modele) =>
-    api(`api/jeux/${id}/livret?titre=${encodeURIComponent(titre)}&modele=${encodeURIComponent(modele)}`, { method: "POST", body: blob, headers: { "Content-Type": type } }),
+  /** cible : "" (jeu de base), "faq", ou "ext:<id>" pour une extension. */
+  ajouterPage: (id, blob, titre, type, modele, cible = "") =>
+    api(`api/jeux/${id}/livret?titre=${encodeURIComponent(titre)}&modele=${encodeURIComponent(modele)}${cible === "faq" ? "&genre=faq" : cible.startsWith("ext:") ? `&extension=${encodeURIComponent(cible.slice(4))}` : ""}`, { method: "POST", body: blob, headers: { "Content-Type": type } }),
+  creerExtension: (id, nom, groupe) => api(`api/jeux/${id}/extensions`, { method: "POST", json: { nom, groupe } }),
+  extensionsGroupe: (id, groupe, actives) => api(`api/jeux/${id}/groupes/${groupe}/extensions`, { method: "PUT", json: { actives } }),
+  ajouterMaison: (id, groupe, texte) => api(`api/jeux/${id}/maison`, { method: "POST", json: { groupe, texte } }),
+  retirerMaison: (id, groupe, regle) => api(`api/jeux/${id}/maison/${regle}?groupe=${encodeURIComponent(groupe)}`, { method: "DELETE" }),
   travaux: (id) => api(`api/jeux/${id}/travaux`).then((d) => d.travaux),
   aide: (id) => api(`api/jeux/${id}/aide`),
   preparerAide: (id, modele) => api(`api/jeux/${id}/aide`, { method: "POST", json: { modele } }),

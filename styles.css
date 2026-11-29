@@ -611,6 +611,13 @@ dialog.vocal.sort { animation: vocal-sort .18s ease-in forwards; }
 
 /* Pages du livret sous une réponse */
 .refs { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+/* Règle maison : jamais confondue avec le livret */
+.maison { margin-top: 12px; padding: 10px 14px; border: 2px dashed var(--oxblood); border-radius: 8px; background: #fbf6ef; }
+.maison strong { display: block; color: var(--oxblood); font: 700 15px var(--ui); margin-bottom: 2px; }
+.maison p { margin: 4px 0 0; color: var(--ink); font-size: 17px; }
+.cible select { min-height: 48px; border-radius: 6px; border: 1.5px solid #b9b1a0; background: #fbf9f4; color: var(--ink); font: 16px var(--ui); padding: 0 12px; }
+.tag-livret { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 4px; background: var(--rulebook-wash); color: var(--rulebook); font: 700 13px/1.6 var(--ui); }
+#jeu-extensions label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
 .ref {
   display: block; width: 100%; max-width: 480px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; text-align: left;
   background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;

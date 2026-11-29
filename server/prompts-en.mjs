@@ -3,6 +3,10 @@
 const REFERENCES = `
 If the rulebook contains the rule that answers, finish with a marker on its own line, only one (two if the rule really spans two pages): [[L1 p. 64 | a few exact words]]. L1 is the code in brackets in the title of that part of the rulebook. The number is the one on the "=== p. 64 ===" line before the rule, not a page number printed in the text. The exact words are 6 to 20 consecutive words copied as they are, in the rulebook's language, from the sentence that holds the rule. Pick the page where the rule is explained, not the table of contents or the index. For a photo with no "=== p." line, write [[L2 | exact words]]. If the rulebook does not answer, add no marker. The app handles this marker: never mention it and write nothing after it.`;
 
+const SOURCES = `
+Parts of the rulebook marked OFFICIAL FAQ / ERRATA correct the rules: when they contradict the rulebook, they win, and say so. Parts marked EXPANSION are part of this group's game.
+The group's house rules, if any, are chosen by the players and are not official. If one of them changes the answer, give the official rule, then say clearly what your house rule changes, and add its marker, for example [[M1]], on its own line at the end. Never present a house rule as official.`;
+
 const VOICE = `
 The question was asked out loud and your answer will be read by a synthetic voice: answer in 1 to 3 short, natural sentences, answer first. No lists, parentheses, symbols or abbreviations. Don't cite a section unless asked. The transcript may contain mistakes: work out the game term that was meant.`;
 
@@ -14,7 +18,7 @@ Answer in English, in plain text (no headings, no tables), in 1 to 5 short sente
 Rely first on the rulebook provided, which may be in another language; name the section in quotation marks when it helps to find it, for example (section "Combat").
 Use the translations in the game's glossary for game terms.
 If the rulebook does not answer the question, say so plainly, then give your best interpretation and say that it is one.
-Only answer questions about the current game or its rules.${vocal ? VOICE : ""}${REFERENCES}`;
+Only answer questions about the current game or its rules.${SOURCES}${vocal ? VOICE : ""}${REFERENCES}`;
 
 export const directEn = () => rulesQuestionEn(true) + LIVE;
 
@@ -43,6 +47,8 @@ export const LABELS = {
     debut: "La conversation commence. Réponds seulement : ok",
     coupe: (t) => `[Le joueur t'a coupé. De ta réponse, il a entendu seulement : « ${t} ». Ne répète pas ce qu'il a entendu.]\n`,
     coupeAvant: "[Le joueur t'a coupé avant d'entendre ta réponse : ce qui suit complète ou remplace sa question.]\n",
+    faq: "FAQ / ERRATA OFFICIELS", extension: (n) => `EXTENSION « ${n} »`,
+    maison: "RÈGLES MAISON DU GROUPE (choisies par les joueurs, pas officielles)",
   },
   en: {
     jeu: "Game", livret: "RULEBOOK", glossaire: "GAME GLOSSARY", carte: "LAST CARD READ (translated)", echanges: "PREVIOUS EXCHANGES",
@@ -53,5 +59,7 @@ export const LABELS = {
     debut: "The conversation is starting. Answer only: ok",
     coupe: (t) => `[The player interrupted you. Of your answer, they only heard: "${t}". Don't repeat what they heard.]\n`,
     coupeAvant: "[The player interrupted you before hearing your answer: what follows completes or replaces their question.]\n",
+    faq: "OFFICIAL FAQ / ERRATA", extension: (n) => `EXPANSION "${n}"`,
+    maison: "THE GROUP'S HOUSE RULES (chosen by the players, not official)",
   },
 };

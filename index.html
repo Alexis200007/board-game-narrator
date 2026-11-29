@@ -88,6 +88,15 @@
         </form>
       </article>
       <article class="sheet panel">
+        <h3 id="maison-titre">Règles maison</h3>
+        <p class="hint">Les règles que votre groupe joue autrement. Les réponses les signalent toujours comme règles maison, jamais comme officielles.</p>
+        <ol id="jeu-maison" class="plain-list"></ol>
+        <form id="maison-form" class="add-row">
+          <input id="maison-texte" type="text" maxlength="400" placeholder="Ex. On pioche 2 cartes au lieu d'une" aria-label="Nouvelle règle maison" autocomplete="off">
+          <button class="btn btn-ink">Ajouter</button>
+        </form>
+      </article>
+      <article class="sheet panel">
         <h3>Voix des personnages</h3>
         <p class="hint">Touche un personnage pour lui donner une autre voix. Tu peux aussi toucher son nom pendant la lecture.</p>
         <ol id="jeu-voix" class="plain-list"></ol>
@@ -98,10 +107,19 @@
         <ol id="jeu-travaux" class="plain-list"></ol>
         <ol id="jeu-images" class="plain-list"></ol>
         <ol id="jeu-livret" class="plain-list"></ol>
+        <label class="field small cible">Ajouter à
+          <select id="livret-cible"></select>
+        </label>
+        <p class="hint">La FAQ et l'errata officiels passent avant le livret. Une extension ne sert qu'aux groupes qui l'utilisent.</p>
         <div class="row">
           <label class="btn btn-ink"><input id="livret-photo" type="file" accept="image/*" capture="environment" hidden>Photographier une page</label>
           <label class="btn btn-ink"><input id="livret-pdf" type="file" accept="application/pdf" hidden>Ajouter un PDF</label>
         </div>
+      </article>
+      <article id="jeu-extensions-bloc" class="sheet panel" hidden>
+        <h3 id="extensions-titre">Extensions</h3>
+        <p class="hint">Active celles que ce groupe utilise : les réponses ne tiennent compte que de celles-là.</p>
+        <ol id="jeu-extensions" class="plain-list"></ol>
       </article>
       <article class="sheet panel">
         <h3>Glossaire</h3>

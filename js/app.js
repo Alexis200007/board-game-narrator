@@ -850,9 +850,16 @@ function renderJeu() {
     if (!livrets.has(cle)) livrets.set(cle, []);
     livrets.get(cle).push(page);
   }
-  const ligneSection = (page, titre) => {
+  const nomExt = (id) => (g.extensions || []).find((e) => e.id === id)?.nom || "?";
+  const etiquette = (page) => {
+    const texte = page.genre === "faq" ? t("FAQ et errata") : page.extension ? t("Extension : {nom}", { nom: nomExt(page.extension) }) : "";
+    return texte ? [Object.assign(document.createElement("span"), { className: "tag-livret", textContent: texte })] : [];
+  };
+  const ligneSection = (page, titre, tag = true) => {
     const li = document.createElement("li");
-    li.append(Object.assign(document.createElement("span"), { className: "grow", textContent: titre }), removeButton(t("Retirer {nom}", { nom: page.titre }), async () => {
+    const nom = Object.assign(document.createElement("span"), { className: "grow" });
+    nom.append(...(tag ? etiquette(page) : []), titre);
+    li.append(nom, removeButton(t("Retirer {nom}", { nom: page.titre }), async () => {
       if (!await demander({ titre: t("Retirer du livret ?"), texte: t("« {nom} » ne servira plus aux réponses.", { nom: page.titre }), oui: t("Retirer"), danger: true })) return;
       try { await jeuxApi.retirerPage(g.id, page.id); await refreshGame(); avis(t("Retiré du livret")); } catch (err) { showError(err.message, false); }
     }));
@@ -864,17 +871,22 @@ function renderJeu() {
     const d = Object.assign(document.createElement("details"), { className: "livret", open: livretsOuverts.has(cle) });
     d.addEventListener("toggle", () => livretsOuverts[d.open ? "add" : "delete"](cle));
     const s = document.createElement("summary");
-    const nom = Object.assign(document.createElement("span"), { className: "grow", textContent: pages[0].titre.replace(/, p\. [\d–]+$/, "").replaceAll("_", " ") });
+    const nom = Object.assign(document.createElement("span"), { className: "grow" });
+    nom.append(...etiquette(pages[0]), pages[0].titre.replace(/, p\. [\d–]+$/, "").replaceAll("_", " "));
     nom.append(Object.assign(document.createElement("span"), { className: "meta", textContent: t("{n} sections", { n: pages.length }) }));
     s.append(nom);
     const ol = Object.assign(document.createElement("ol"), { className: "plain-list" });
-    ol.append(...pages.map((p) => ligneSection(p, p.titre.match(/p\. [\d–]+$/)?.[0].replace(/^p\. (.*)/, (_, n) => t(n.includes("–") ? "Pages {p}" : t("Page {p}"), { p: n })) ?? p.titre)));
+    ol.append(...pages.map((p) => ligneSection(p, p.titre.match(/p\. [\d–]+$/)?.[0].replace(/^p\. (.*)/, (_, n) => t(n.includes("–") ? "Pages {p}" : t("Page {p}"), { p: n })) ?? p.titre, false)));
     d.append(s, ol);
     li.append(d);
     return li;
   }) : [emptyItem(t("Aucune page pour l'instant."))]));
   const sansImages = new Map(g.livret.filter((p) => p.source && !p.images).map((p) => [p.source, p.titre.replace(/, p\. [\d–]+$/, "")]));
   $("jeu-images").replaceChildren(...[...sansImages].map(([source, titre]) => ligneImages(g, source, titre)));
+
+  renderCibles(g);
+  renderExtensions(g, groupeActif);
+  renderMaison(g, groupeActif);
 
   const termes = Object.entries(g.glossaire).sort(([a], [b]) => a.localeCompare(b));
   $("jeu-glossaire").replaceChildren(...(termes.length ? termes.map(([en, fr]) => {
@@ -887,6 +899,83 @@ function renderJeu() {
     return li;
   }) : [emptyItem(t("Le glossaire se remplit tout seul au fil des cartes lues."))]));
 }
+
+// Où va le prochain ajout au livret : jeu de base, FAQ et errata, ou une extension.
+let cibleLivret = "";
+function renderCibles(g) {
+  const choix = [["", t("Le jeu de base")], ["faq", t("FAQ et errata officiels")],
+    ...(g.extensions || []).map((e) => [`ext:${e.id}`, t("Extension : {nom}", { nom: e.nom })]), ["nouvelle", t("Nouvelle extension…")]];
+  if (!choix.some(([v]) => v === cibleLivret)) cibleLivret = "";
+  $("livret-cible").replaceChildren(...choix.map(([value, textContent]) => Object.assign(document.createElement("option"), { value, textContent })));
+  $("livret-cible").value = cibleLivret;
+}
+$("livret-cible").addEventListener("change", async (e) => {
+  if (e.target.value !== "nouvelle") { cibleLivret = e.target.value; return; }
+  e.target.value = cibleLivret;
+  const nom = await demander({ titre: t("Nom de l'extension"), texte: t("Ses pages ne serviront qu'aux groupes qui l'utilisent."), oui: t("Créer"), champ: "" });
+  if (!nom) return;
+  try {
+    const ext = await jeuxApi.creerExtension(currentGame.id, nom, currentGroupe().id);
+    cibleLivret = `ext:${ext.id}`;
+    await refreshGame();
+    renderCibles(currentGame);
+    avis(t("Extension « {nom} » créée : ajoute ses pages", { nom: ext.nom }));
+  } catch (err) { showError(err.message, false); }
+});
+
+/** Extensions du jeu, activées ou non pour le groupe actif. */
+function renderExtensions(g, groupe) {
+  const exts = g.extensions || [];
+  $("jeu-extensions-bloc").hidden = !exts.length;
+  $("extensions-titre").textContent = g.groupes.length > 1 ? t("Extensions de « {nom} »", { nom: groupe.nom }) : t("Extensions");
+  $("jeu-extensions").replaceChildren(...exts.map((e) => {
+    const li = document.createElement("li");
+    const label = Object.assign(document.createElement("label"), { className: "grow bascule" });
+    const n = new Set(g.livret.filter((p) => p.extension === e.id).map((p) => p.source || p.id)).size;
+    const nom = Object.assign(document.createElement("span"), { className: "grow", textContent: e.nom });
+    nom.append(Object.assign(document.createElement("span"), { className: "meta", textContent: n ? t(n > 1 ? "{n} documents" : "1 document", { n }) : t("Aucune page encore") }));
+    const caseExt = Object.assign(document.createElement("input"), { type: "checkbox", checked: (groupe.extensions || []).includes(e.id) });
+    caseExt.setAttribute("role", "switch");
+    caseExt.addEventListener("change", async () => {
+      const actives = new Set(currentGroupe().extensions || []);
+      if (caseExt.checked) actives.add(e.id); else actives.delete(e.id);
+      try {
+        await jeuxApi.extensionsGroupe(g.id, currentGroupe().id, [...actives]);
+        await refreshGame();
+        avis(caseExt.checked ? t("« {nom} » utilisée par ce groupe", { nom: e.nom }) : t("« {nom} » mise de côté pour ce groupe", { nom: e.nom }));
+      } catch (err) { caseExt.checked = !caseExt.checked; showError(err.message, false); }
+    });
+    label.append(nom, caseExt);
+    li.append(label);
+    return li;
+  }));
+}
+
+/** Règles maison du groupe actif. */
+function renderMaison(g, groupe) {
+  const regles = groupe.reglesMaison || [];
+  $("maison-titre").textContent = g.groupes.length > 1 ? t("Règles maison de « {nom} »", { nom: groupe.nom }) : t("Règles maison");
+  $("jeu-maison").replaceChildren(...(regles.length ? regles.map((r) => {
+    const li = document.createElement("li");
+    li.append(Object.assign(document.createElement("span"), { className: "grow", textContent: frenchSpacing(r.texte) }), removeButton(t("Retirer {nom}", { nom: r.texte }), async () => {
+      if (!await demander({ titre: t("Retirer cette règle maison ?"), texte: r.texte, oui: t("Retirer"), danger: true })) return;
+      try { await jeuxApi.retirerMaison(g.id, groupe.id, r.id); await refreshGame(); avis(t("Règle maison retirée")); } catch (err) { showError(err.message, false); }
+    }));
+    return li;
+  }) : [emptyItem(t("Aucune règle maison pour l'instant."))]));
+}
+$("maison-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const texte = $("maison-texte").value.trim();
+  if (!texte) return $("maison-texte").focus();
+  try {
+    await jeuxApi.ajouterMaison(currentGame.id, currentGroupe().id, texte);
+    $("maison-texte").value = "";
+    $("maison-texte").blur();
+    await refreshGame();
+    avis(t("Règle maison ajoutée"));
+  } catch (err) { showError(err.message, false); }
+});
 
 /** Livret lu avant que l'app garde les pages : on ajoute le même PDF, sans relecture. */
 function choixPdf(g, source, fini = () => {}) {
@@ -1046,7 +1135,7 @@ async function uploadLivret(blob, titre, type, fromCrop = false) {
   const isPdf = type === "application/pdf";
   $("loading-text").textContent = isPdf ? t("Envoi du livret") : t("Lecture de la page du livret");
   try {
-    await jeuxApi.ajouterPage(currentGame.id, blob, titre, type, settings.model);
+    await jeuxApi.ajouterPage(currentGame.id, blob, titre, type, settings.model, cibleLivret);
     await refreshGame();
     renderJeu();
     show("jeu");
@@ -1241,13 +1330,21 @@ function boutonFaux(question, reponse) {
   });
   return b;
 }
-function msgAide(texte = "", refs = [], question = "") {
+/** Règle maison citée par une réponse : toujours montrée à part, comme règle du groupe. */
+function blocMaison(maison) {
+  const d = Object.assign(document.createElement("div"), { className: "maison" });
+  d.append(Object.assign(document.createElement("strong"), { textContent: t("Règle maison de votre groupe") }),
+    ...maison.map((m) => Object.assign(document.createElement("p"), { textContent: frenchSpacing(m) })));
+  return d;
+}
+function msgAide(texte = "", refs = [], question = "", maison = []) {
   const li = Object.assign(document.createElement("li"), { className: "msg aide" });
   const sig = Object.assign(document.createElement("div"), { className: "signature" });
   sig.innerHTML = `<span class="avatar">${ICONE_LIVRE}</span>`;
   sig.append(t("Aide aux règles"));
   const corps = Object.assign(document.createElement("div"), { className: "texte", textContent: frenchSpacing(texte) });
   li.append(sig, corps);
+  if (maison?.length) li.append(blocMaison(maison));
   if (refs.length) li.append(blocPages(refs));
   if (question) li.append(boutonFaux(question, texte));
   chat().append(li);
@@ -1296,7 +1393,7 @@ function openRegles() {
   let question = "";
   for (const m of discussion) {
     if (m.role === "joueur") msgJoueur(question = m.texte);
-    else msgAide(m.texte, m.refs, question);
+    else msgAide(m.texte, m.refs, question, m.maison);
   }
   if (!discussion.length) accueilChat();
   show("regles");
@@ -1343,7 +1440,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
   });
   try {
     const envoi = flux || ((recevoir) => jeuxApi.questionFlux(currentGame.id, currentGroupe().id, currentPartie().id, question, settings.model, recevoir));
-    const { reponse, refs } = await envoi((morceau) => {
+    const { reponse, refs, maison = [] } = await envoi((morceau) => {
       if (!commence) { commence = true; corps.textContent = ""; rep.classList.add("ecrit"); }
       flot.ajouter(morceau);
       onTexte(morceau);
@@ -1354,6 +1451,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
       rep.classList.remove("ecrit");
       corps.textContent = frenchSpacing(reponse);
       const suivre = presDuBas();
+      if (maison.length) rep.append(blocMaison(maison));
       if (refs.length) rep.append(blocPages(refs));
       if (reponse) rep.append(boutonFaux(question, reponse));
       if (suivre && !$("view-regles").hidden) versLeBas(true);

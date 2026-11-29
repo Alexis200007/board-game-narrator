@@ -412,3 +412,69 @@ test("anglais : glossaire, aide et voix séparés du français", async () => {
     assert.match(recus[0].content[0].text, /PLAYER'S QUESTION/);
   });
 });
+
+test("FAQ, extensions et règles maison : choisies par groupe, toujours étiquetées", async () => {
+  const calls = [];
+  let texteLivret = "";
+  const runTask = async (opts) => {
+    calls.push(opts);
+    if (opts.system.includes("Recopie")) return { ok: true, text: texteLivret };
+    return { ok: true, text: "Officiellement, une carte. Avec votre règle maison, deux.\n[[M1]]\n[[L1 | draw one card]]" };
+  };
+  await withApp({ runTask }, async ({ api, post, store }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    const g1 = jeu.groupes[0].id;
+    const g2 = (await post(`/api/jeux/${jeu.id}/groupes`, { nom: "Cousins" })).body.id;
+    const page = (titre, query) => { texteLivret = titre.toUpperCase(); return api(`/api/jeux/${jeu.id}/livret?titre=${titre}${query}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "img" }); };
+    await page("Base", "");
+    await page("Faq", "&genre=faq");
+    const ext = (await post(`/api/jeux/${jeu.id}/extensions`, { nom: "Les Profondeurs", groupe: g1 })).body;
+    assert.equal((await post(`/api/jeux/${jeu.id}/extensions`, { nom: " " })).status, 400);
+    await page("Abysses", `&extension=${ext.id}`);
+    await page("Inconnue", "&extension=nexistepas"); // extension inconnue : jeu de base
+
+    const vue = (await api(`/api/jeux/${jeu.id}`)).body;
+    assert.deepEqual(vue.livret.map((p) => [p.titre, p.genre || "", p.extension || ""]), [["Base", "", ""], ["Faq", "faq", ""], ["Abysses", "", ext.id], ["Inconnue", "", ""]]);
+    assert.deepEqual(vue.extensions, [ext]);
+    assert.deepEqual(vue.groupes.find((g) => g.id === g1).extensions, [ext.id]); // active pour le groupe qui l'a créée
+    assert.equal(vue.groupes.find((g) => g.id === g2).extensions, undefined);
+
+    assert.equal((await post(`/api/jeux/${jeu.id}/maison`, { groupe: g1, texte: "  " })).status, 400);
+    const regle = (await post(`/api/jeux/${jeu.id}/maison`, { groupe: g1, texte: "On pioche deux cartes." })).body;
+
+    // Groupe 1 : extension et règle maison ; la FAQ passe en premier.
+    const r = await post(`/api/jeux/${jeu.id}/question`, { groupe: g1, question: "Combien de cartes ?" });
+    const q = calls.at(-1).content[0].text;
+    assert.ok(q.indexOf("FAQ / ERRATA OFFICIELS : Faq") < q.indexOf("] Base ==="));
+    assert.match(q, /EXTENSION « Les Profondeurs » : Abysses/);
+    assert.match(q, /RÈGLES MAISON DU GROUPE[^\n]*\n\[M1\] On pioche deux cartes\./);
+    assert.match(calls.at(-1).system, /FAQ \/ ERRATA OFFICIELS[^]*règle maison/);
+    assert.equal(r.body.reponse, "Officiellement, une carte. Avec votre règle maison, deux.");
+    assert.deepEqual(r.body.maison, ["On pioche deux cartes."]);
+    const disc = (await api(`/api/jeux/${jeu.id}`)).body.groupes[0].parties[0].discussion;
+    assert.deepEqual(disc.at(-1).maison, ["On pioche deux cartes."]);
+
+    // Groupe 2 : ni l'extension ni la règle maison du groupe 1 ; mêmes codes de livret.
+    const r2 = await post(`/api/jeux/${jeu.id}/question`, { groupe: g2, question: "Combien ?" });
+    const q2 = calls.at(-1).content[0].text;
+    assert.doesNotMatch(q2, /Abysses|RÈGLES MAISON/);
+    assert.match(q2, /\[L4\] Inconnue/);
+    assert.equal(r2.body.maison, undefined);
+
+    // Le groupe 2 active l'extension ; une extension inconnue est ignorée.
+    const act = await api(`/api/jeux/${jeu.id}/groupes/${g2}/extensions`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actives: [ext.id, "x"] }) });
+    assert.deepEqual(act.body.actives, [ext.id]);
+    await post(`/api/jeux/${jeu.id}/question`, { groupe: g2, question: "Et maintenant ?" });
+    assert.match(calls.at(-1).content[0].text, /Abysses/);
+
+    // L'aide-mémoire vaut pour tous les groupes : sans extension.
+    await post(`/api/jeux/${jeu.id}/aide`, {});
+    await new Promise((ok) => setTimeout(ok, 50));
+    const aide = calls.find((c) => c.schema);
+    assert.match(aide.content[0].text, /FAQ \/ ERRATA/);
+    assert.doesNotMatch(aide.content[0].text, /Abysses/);
+
+    await api(`/api/jeux/${jeu.id}/maison/${regle.id}?groupe=${g1}`, { method: "DELETE" });
+    assert.deepEqual((await store.getGame(jeu.id)).groupes[0].reglesMaison, []);
+  });
+});

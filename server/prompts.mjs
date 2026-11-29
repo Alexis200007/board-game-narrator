@@ -2,6 +2,15 @@
 import { codesLivret } from "./references.mjs";
 import { LABELS, rulesQuestionEn, directEn, SUMMARY_EN, AIDE_EN } from "./prompts-en.mjs";
 
+const SOURCES = `
+Les parties du livret marquées FAQ / ERRATA OFFICIELS corrigent les règles : quand elles contredisent le livret, elles l'emportent, et dis-le. Les parties marquées EXTENSION font partie du jeu de ce groupe.
+Les règles maison du groupe, s'il y en a, sont choisies par les joueurs et ne sont pas officielles. Si l'une d'elles change la réponse, donne la règle officielle, puis dis clairement ce que change votre règle maison, et ajoute sa marque, par exemple [[M1]], sur sa propre ligne à la fin. Ne présente jamais une règle maison comme officielle.`;
+
+/** Règles maison du groupe, numérotées pour que Claude puisse les citer ([[M1]]). */
+export function texteMaison(maison = [], langue = "fr") {
+  return maison.length ? `\n\n${LABELS[langue].maison} :\n${maison.map((r, i) => `[M${i + 1}] ${r.texte}`).join("\n")}` : "";
+}
+
 export const RULES_EXTRACT_SYSTEM = `On te donne une page (photo ou PDF) du livret de règles d'un jeu de société, souvent en anglais.
 Recopie fidèlement tout le texte dans sa langue, dans l'ordre de lecture, sans traduire ni résumer.
 Garde les titres de section sur leur propre ligne. Décris brièvement entre crochets les icônes ou schémas qui portent une règle, par exemple [icône : épée = attaque].
@@ -23,7 +32,7 @@ const DIRECT = `
 C'est une conversation en direct. Commence par une phrase très courte (3 à 8 mots) qui répond déjà, puis précise si c'est utile. Le joueur peut te couper : reprends alors à partir de sa nouvelle demande, sans t'excuser. Si le texte reçu contient des bouts de ta propre réponse (écho du haut-parleur) ou une conversation entre joueurs, réponds seulement à ce qui t'est demandé. Si la question est incomplète, demande une précision en quelques mots. Les notes entre crochets viennent de l'app, pas du joueur : n'en parle pas.`;
 
 /** Consignes de la conversation en direct : le livret y est pour toute la conversation. */
-export function directSystem(jeu, langue = "fr") {
+export function directSystem(jeu, langue = "fr", { actives = null, maison = [] } = {}) {
   const L = LABELS[langue];
   const glossaire = Object.entries(jeu.glossaire).map(([en, fr]) => `- ${en} → ${fr}`).join("\n") || L.vide;
   return `${langue === "en" ? directEn() : rulesQuestionSystem({ vocal: true }) + DIRECT}
@@ -31,10 +40,10 @@ export function directSystem(jeu, langue = "fr") {
 ${L.jeu} : ${jeu.nom}
 
 ${L.livret} :
-${livretPourQuestion(jeu.livret, langue)}
+${livretPourQuestion(jeu.livret, langue, { actives, extensions: jeu.extensions })}
 
 ${L.glossaire} :
-${glossaire}`;
+${glossaire}${texteMaison(maison, langue)}`;
 }
 
 export function rulesQuestionSystem({ vocal = false, langue = "fr" } = {}) {
@@ -44,7 +53,7 @@ Réponds en français, en texte simple (pas de titres, pas de tableaux), en 1 à
 Appuie-toi d'abord sur le livret de règles fourni ; cite la section entre guillemets en anglais quand ça aide à la retrouver, par exemple (section « Combat »).
 Utilise les traductions du glossaire du jeu pour les termes de jeu.
 Si le livret ne répond pas à la question, dis-le franchement, puis donne ta meilleure interprétation en précisant que c'en est une.
-Ne réponds qu'à des questions sur la partie en cours ou sur les règles.${vocal ? VOCAL : ""}${REFERENCES}`;
+Ne réponds qu'à des questions sur la partie en cours ou sur les règles.${SOURCES}${vocal ? VOCAL : ""}${REFERENCES}`;
 }
 
 export const SUMMARY_SYSTEM = `Tu es le narrateur d'une partie de jeu de société. On te donne, en français, les textes lus pendant la partie précédente.
@@ -100,23 +109,31 @@ export function nettoyerAide(data) {
 export const MAX_LIVRET_CHARS = 400_000;
 
 /** Texte complet d'une question ; prefixe = longueur du début stable (le livret), réutilisable d'une question à l'autre. */
-export function texteQuestion({ jeu, glossaire = jeu.glossaire || {}, carte = "", echanges = "", question, langue = "fr" }) {
+export function texteQuestion({ jeu, glossaire = jeu.glossaire || {}, carte = "", echanges = "", question, langue = "fr", actives = null, maison = [] }) {
   const L = LABELS[langue];
-  const debut = `${L.jeu} : ${jeu.nom}\n\n${L.livret} :\n${livretPourQuestion(jeu.livret, langue)}`;
+  const debut = `${L.jeu} : ${jeu.nom}\n\n${L.livret} :\n${livretPourQuestion(jeu.livret, langue, { actives, extensions: jeu.extensions })}`;
   const termes = Object.entries(glossaire).map(([en, fr]) => `- ${en} → ${fr}`).join("\n") || L.vide;
   return {
     prefixe: debut.length,
-    texte: `${debut}\n\n${L.glossaire} :\n${termes}\n\n${L.carte} :\n${carte || L.aucune}\n\n${L.echanges} :\n${echanges || L.aucun}\n\n${L.question} :\n${question}`,
+    texte: `${debut}\n\n${L.glossaire} :\n${termes}${texteMaison(maison, langue)}\n\n${L.carte} :\n${carte || L.aucune}\n\n${L.echanges} :\n${echanges || L.aucun}\n\n${L.question} :\n${question}`,
   };
 }
 
-/** Texte du livret à joindre à une question, tronqué proprement s'il est trop long. */
-export function livretPourQuestion(livret = [], langue = "fr") {
-  if (!livret.length) return LABELS[langue].sansLivret;
-  const codes = codesLivret(livret);
+/**
+ * Texte du livret à joindre à une question, tronqué proprement s'il est trop long.
+ * actives : extensions utilisées par le groupe (null : toutes). La FAQ et l'errata passent en premier.
+ */
+export function livretPourQuestion(livret = [], langue = "fr", { actives = null, extensions = [] } = {}) {
+  const L = LABELS[langue];
+  const pages = livret.filter((p) => !p.extension || actives === null || actives.includes(p.extension));
+  if (!pages.length) return L.sansLivret;
+  const codes = codesLivret(livret); // codes de tout le livret : les mêmes pour tous les groupes
+  const noms = new Map((extensions || []).map((e) => [e.id, e.nom]));
+  const rang = (p) => (p.genre === "faq" ? 0 : p.extension ? 2 : 1);
+  const tete = (p) => (p.genre === "faq" ? `${L.faq} : ` : p.extension ? `${L.extension(noms.get(p.extension) || "?")} : ` : "");
   let out = "";
-  for (const page of livret) {
-    const bloc = `=== [${codes.get(page.source || page.id)}] ${page.titre} ===\n${page.texte}\n\n`;
+  for (const page of [...pages].sort((a, b) => rang(a) - rang(b))) {
+    const bloc = `=== [${codes.get(page.source || page.id)}] ${tete(page)}${page.titre} ===\n${page.texte}\n\n`;
     if (out.length + bloc.length > MAX_LIVRET_CHARS) {
       out += LABELS[langue].tronque;
       break;

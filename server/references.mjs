@@ -31,6 +31,25 @@ export function lireReferences(texte, livret = []) {
   return { texte: texte.replace(MARQUE, "").replace(/\[\[[^\]]*\]?$/, "").replace(/[ \t]+\n/g, "\n").trim(), refs };
 }
 
+const MAISON = /\[\[\s*M(\d+)\s*\]\]/gi;
+
+/** Règles maison citées par la réponse ([[M1]]) : rendues à part, pour être toujours montrées comme telles. */
+export function lireMaison(texte, regles = []) {
+  const maison = [];
+  for (const [, n] of texte.matchAll(MAISON)) {
+    const r = regles[Number(n) - 1];
+    if (r && !maison.includes(r.texte)) maison.push(r.texte);
+  }
+  return { texte: texte.replace(MAISON, "").replace(/[ \t]+\n/g, "\n").trim(), maison };
+}
+
+/** Réponse de Claude → texte affiché, pages citées et règles maison citées. */
+export function lireReponse(texte, livret = [], regles = []) {
+  const m = lireMaison(texte, regles);
+  const { texte: propre, refs } = lireReferences(m.texte, livret);
+  return { texte: propre, extra: { ...(refs.length ? { refs } : {}), ...(m.maison.length ? { maison: m.maison } : {}) } };
+}
+
 /** Retient la marque pendant que la réponse s'écrit. Un saut de ligne part à sa place : la dernière phrase peut être lue tout de suite. */
 export function createFiltreReferences(envoyer) {
   let attente = "", cache = false;

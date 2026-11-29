@@ -11,7 +11,7 @@ import { RULES_EXTRACT_SYSTEM, rulesQuestionSystem, summarySystem, directSystem,
 import { LABELS } from "./prompts-en.mjs";
 import { MODELE_VOIX, MODELE_RAPIDE } from "./eleven.mjs";
 import { createConversations } from "./direct.mjs";
-import { lireReferences, createFiltreReferences } from "./references.mjs";
+import { lireReponse, createFiltreReferences } from "./references.mjs";
 import { fallbackVoiceFor, voixActuelle } from "../js/voices.js";
 import { extractPdfText, planLivret, ocrBatches } from "./livret-pdf.mjs";
 
@@ -73,7 +73,15 @@ function gameView(g, images = new Set(), langue = "fr") {
     personnages: langue === "en" ? personnagesEn || {} : gr.personnages,
     parties: gr.parties.map(({ resumeEn, ...p }) => ({ ...p, resume: langue === "en" ? resumeEn ?? null : p.resume })),
   }));
-  return { ...base, groupes, glossaire: glossaireDe(g, langue), aide, livret: g.livret.map(({ id, titre, texte, source }) => ({ id, titre, longueur: texte.length, ...(source ? { source } : {}), images: images.has(source || id) })) };
+  return { ...base, groupes, glossaire: glossaireDe(g, langue), aide, extensions: g.extensions || [], livret: g.livret.map(({ id, titre, texte, source, genre, extension }) => ({ id, titre, longueur: texte.length, ...(source ? { source } : {}), ...(genre ? { genre } : {}), ...(extension ? { extension } : {}), images: images.has(source || id) })) };
+}
+/** Extensions utilisées par un groupe, et ses règles maison : ce qui change les réponses aux questions. */
+const optionsGroupe = (groupe) => ({ actives: groupe.extensions || [], maison: groupe.reglesMaison || [] });
+/** Où va une page ajoutée : jeu de base, FAQ et errata, ou une extension du jeu. */
+function cibleDe(url, jeu) {
+  if (url.searchParams.get("genre") === "faq") return { genre: "faq" };
+  const ext = url.searchParams.get("extension");
+  return ext && (jeu.extensions || []).some((e) => e.id === ext) ? { extension: ext } : {};
 }
 // Groupe demandé (ou le premier) ; partie demandée dans ce groupe (ou la dernière).
 const findGroupe = (g, id) => g.groupes.find((x) => x.id === id) || g.groupes[0];
@@ -94,7 +102,8 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const L = LABELS[langue], glossaire = listeGlossaire(jeu, langue);
       const r = await runTask({
         onCout: compte("aide"),
-        content: [{ type: "text", text: `${L.jeu} : ${jeu.nom}\n\n${L.livret} :\n${livretPourQuestion(jeu.livret, langue)}\n\n${L.glossaire} :\n${glossaire}\n\n${L.preparer}` }],
+        // Jeu de base, FAQ et errata : l'aide-mémoire vaut pour tous les groupes, sans les extensions.
+        content: [{ type: "text", text: `${L.jeu} : ${jeu.nom}\n\n${L.livret} :\n${livretPourQuestion(jeu.livret, langue, { actives: [], extensions: jeu.extensions })}\n\n${L.glossaire} :\n${glossaire}\n\n${L.preparer}` }],
         system: aideSystem(langue), schema: AIDE_SCHEMA, expect: "json", model, effort: "medium", timeoutMs: 420_000,
       });
       if (!r.ok) throw new Error(r.erreur);
@@ -112,7 +121,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
   async function lireLivretPdf(travail, pdf, pages, model) {
     const { textChunks, ocrPages } = planLivret(pages);
     const ajout = (morceaux) => store.update(travail.jeu, (j) => {
-      for (const m of morceaux) j.livret.push({ id: randomUUID().slice(0, 8), titre: `${travail.titre}, ${pagesLabel(m.pages)}`, texte: m.texte, source: travail.id, debut: m.pages[0] });
+      for (const m of morceaux) j.livret.push({ id: randomUUID().slice(0, 8), titre: `${travail.titre}, ${pagesLabel(m.pages)}`, texte: m.texte, source: travail.id, debut: m.pages[0], ...travail.cible });
       return j;
     });
     try {
@@ -283,6 +292,45 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       return sendJson(res, 200, groupe);
     }
 
+    // Extensions utilisées par un groupe.
+    if (sub === "groupes" && req.method === "PUT" && arg && parts[3] === "extensions") {
+      const p = await readJson(req);
+      const connues = new Set((jeu.extensions || []).map((e) => e.id));
+      if (!jeu.groupes.some((x) => x.id === arg)) return sendJson(res, 404, { erreur: "Groupe introuvable." });
+      const actives = [...new Set(Array.isArray(p.actives) ? p.actives : [])].filter((e) => connues.has(e));
+      await store.update(id, (j) => { j.groupes.find((x) => x.id === arg).extensions = actives; return j; });
+      return sendJson(res, 200, { actives });
+    }
+
+    if (sub === "extensions" && req.method === "POST" && !arg) {
+      const p = await readJson(req);
+      const nom = String(p.nom || "").trim().slice(0, 60);
+      if (!nom) return sendJson(res, 400, { erreur: "Donne un nom à l'extension." });
+      const extension = { id: randomUUID().slice(0, 8), nom };
+      await store.update(id, (j) => {
+        (j.extensions ||= []).push(extension);
+        const g = findGroupe(j, p.groupe); // utilisée tout de suite par le groupe qui l'ajoute
+        g.extensions = [...(g.extensions || []), extension.id];
+        return j;
+      });
+      return sendJson(res, 200, extension);
+    }
+
+    // Règles maison d'un groupe : toujours montrées comme telles dans les réponses.
+    if (sub === "maison" && req.method === "POST" && !arg) {
+      const p = await readJson(req);
+      const texte = String(p.texte || "").trim().slice(0, 400);
+      if (!texte) return sendJson(res, 400, { erreur: "Écris la règle maison." });
+      const regle = { id: randomUUID().slice(0, 8), texte };
+      await store.update(id, (j) => { const g = findGroupe(j, p.groupe); (g.reglesMaison ||= []).push(regle); return j; });
+      return sendJson(res, 200, regle);
+    }
+    if (sub === "maison" && req.method === "DELETE" && arg) {
+      const groupe = new URL(req.url, "http://localhost").searchParams.get("groupe");
+      await store.update(id, (j) => { const g = findGroupe(j, groupe); g.reglesMaison = (g.reglesMaison || []).filter((r) => r.id !== arg); return j; });
+      return sendJson(res, 200, { ok: true });
+    }
+
     if (sub === "groupes" && req.method === "PUT" && arg) {
       const nom = String((await readJson(req)).nom || "").trim().slice(0, 60);
       if (!nom) return sendJson(res, 400, { erreur: "Donne un nom au groupe." });
@@ -388,7 +436,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         return sendJson(res, 400, { erreur: err.message });
       }
       const travail = {
-        id: randomUUID().slice(0, 8), jeu: id, etat: "en cours", erreur: null, faites: 0, total: pages.length,
+        id: randomUUID().slice(0, 8), jeu: id, etat: "en cours", erreur: null, faites: 0, total: pages.length, cible: cibleDe(url, jeu),
         titre: (url.searchParams.get("titre") || "Livret").slice(0, 80),
       };
       await images?.garderPdf(id, travail.id, pdf).catch(() => {}); // les images sont un plus : la lecture continue sans elles
@@ -412,7 +460,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         timeoutMs: 300_000,
       }));
       if (!r.ok) return sendJson(res, 502, { erreur: r.erreur });
-      const page = { id: randomUUID().slice(0, 8), titre, texte: r.text };
+      const page = { id: randomUUID().slice(0, 8), titre, texte: r.text, ...cibleDe(url, jeu) };
       await images?.garderPhoto(id, page.id, body).catch(() => {});
       await store.update(id, (j) => { j.livret.push(page); return j; });
       return sendJson(res, 200, { id: page.id, titre, longueur: page.texte.length });
@@ -435,6 +483,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         const derniere = partie.cartes.at(-1);
         const echanges = partie.discussion.slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n") || L.aucun;
         const session = randomUUID();
+        const groupeDirect = findGroupe(jeu, p.groupe);
         conversations.creer(session, id, {
           langue,
           onCout: compte("vocal"),
@@ -443,7 +492,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
             ecoutes.delete(session);
             if (debut) couts?.noter("ecoute", { secondes: Math.round((Date.now() - debut) / 1000) });
           },
-          system: directSystem({ ...jeu, glossaire: glossaireDe(jeu, langue) }, langue),
+          system: directSystem({ ...jeu, glossaire: glossaireDe(jeu, langue) }, langue, optionsGroupe(groupeDirect)),
           contexte: `${L.carte} :\n${derniere ? textOf(derniere.analyse) : L.aucune}\n\n${L.echanges} :\n${echanges}`,
         });
         return sendJson(res, 200, { session });
@@ -474,9 +523,8 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         const ligne = (o) => { if (!res.destroyed) res.write(JSON.stringify(o) + "\n"); };
         const r = await conv.demander(question, createFiltreReferences((morceau) => ligne({ morceau })));
         if (!r.ok) { ligne({ erreur: r.erreur }); return res.end(); }
-        const { texte: propre, refs } = lireReferences(r.text, jeu.livret);
+        const { texte: propre, extra } = lireReponse(r.text, jeu.livret, groupe.reglesMaison);
         const reponse = r.coupe ? `${propre} …`.trim() : propre;
-        const extra = refs.length ? { refs } : {};
         const now = new Date().toISOString();
         await store.update(id, (j) => {
           findPartie(findGroupe(j, groupe.id), partie.id).discussion.push({ role: "joueur", texte: question, date: now }, { role: "aide", texte: reponse, date: now, ...extra });
@@ -508,7 +556,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const partie = findPartie(groupe, p.partie);
       const derniere = partie.cartes.at(-1);
       const echanges = partie.discussion.slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n");
-      const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), carte: derniere ? textOf(derniere.analyse) : "", echanges, question, langue });
+      const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), carte: derniere ? textOf(derniere.analyse) : "", echanges, question, langue, ...optionsGroupe(groupe) });
       // ?flux=1 : la réponse part au fil de l'écriture, une ligne JSON par morceau (comme un chat d'IA).
       const flux = new URL(req.url, "http://localhost").searchParams.get("flux") === "1";
       const envoyer = (obj) => res.write(JSON.stringify(obj) + "\n");
@@ -523,8 +571,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         return sendJson(res, 502, { erreur: r.erreur });
       }
       const now = new Date().toISOString();
-      const { texte: reponse, refs } = lireReferences(r.text, jeu.livret);
-      const extra = refs.length ? { refs } : {};
+      const { texte: reponse, extra } = lireReponse(r.text, jeu.livret, groupe.reglesMaison);
       await store.update(id, (j) => {
         findPartie(findGroupe(j, groupe.id), partie.id).discussion.push({ role: "joueur", texte: question, date: now }, { role: "aide", texte: reponse, date: now, ...extra });
         return j;
