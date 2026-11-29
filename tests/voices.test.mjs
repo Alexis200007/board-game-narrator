@@ -110,3 +110,19 @@ test("voix retirées : remplacées dans les réglages, les personnages et le ser
   for (const id of Object.keys(VOIX_RETIREES)) assert.ok(!fc.femme.some((v) => v.id === id));
   assert.equal(fallbackVoiceFor(lucie), VOIX_RETIREES[lucie]);
 });
+
+test("voix choisie à la main : remplace la voix du personnage, garde les autres", async () => {
+  const { createCaster: cc, defaultRoles: dr, voixPourGenre, FRENCH_CAST: fc } = await import("../js/voices.js");
+  const c = cc(dr());
+  const avant = c.voiceFor({ role: "personnage", personnage: "Maren", genre: "femme" });
+  const autre = c.voiceFor({ role: "personnage", personnage: "Ulrik", genre: "homme" });
+  c.choisir(" maren ", "VOIX-X");
+  assert.notEqual(avant, "VOIX-X");
+  assert.equal(c.voiceFor({ role: "personnage", personnage: "Maren", genre: "femme" }), "VOIX-X");
+  assert.equal(c.voiceFor({ role: "personnage", personnage: "Ulrik", genre: "homme" }), autre);
+  assert.equal(c.toJSON().assigned.maren, "VOIX-X");
+  const liste = voixPourGenre("femme", [{ voice_id: "compte", name: "Ma voix" }]);
+  assert.deepEqual(liste.slice(0, 4).map((v) => v.voice_id), fc.femme.map((v) => v.id));
+  assert.equal(liste.at(-1).voice_id, "compte");
+  assert.equal(new Set(liste.map((v) => v.voice_id)).size, liste.length);
+});

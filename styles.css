@@ -97,6 +97,10 @@ main { padding: 8px 16px 24px; max-width: 640px; margin: 0 auto; }
   color: var(--oxblood); font-size: 19px; margin-bottom: 1px;
 }
 .line.personnage p { font-style: italic; }
+.who-btn { border: 0; background: none; padding: 4px 0; margin: -4px 0 -3px; font-family: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+#voix-list { max-height: 52dvh; overflow-y: auto; overflow-x: hidden; }
+#jeu-voix .nom { display: block; font-weight: 700; }
+#jeu-voix .changer { flex: none; color: var(--felt); font-weight: 700; font-size: 16px; }
 .line.regle {
   font: 400 19px/1.5 var(--ui); background: var(--rulebook-wash);
   border-left: 4px solid var(--rulebook); padding: 10px 14px; margin-left: -6px; margin-right: -6px;

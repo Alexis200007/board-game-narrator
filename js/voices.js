@@ -54,6 +54,11 @@ export function createCaster(roles, saved) {
       if (key) assigned[key] = voice;
       return voice;
     },
+    /** Voix choisie à la main pour un personnage : elle remplace celle donnée au hasard. */
+    choisir(nom, voice) {
+      const key = (nom || "").trim().toLowerCase();
+      if (key && voice) assigned[key] = voice;
+    },
     reset() {
       assigned = {};
       counters = { homme: 0, femme: 0 };
@@ -153,6 +158,14 @@ export function fallbackVoiceFor(voiceId) {
   for (const role of ["narrateur", "regle", "creature"]) if (FRENCH_CAST[role].id === voiceId) return PREMADE[role];
   for (const g of ["homme", "femme"]) if (FRENCH_CAST[g].some((v) => v.id === voiceId)) return PREMADE[g];
   return PREMADE.narrateur;
+}
+
+/** Voix proposées pour un personnage : celles de son genre d'abord, puis le reste de la distribution et du compte. */
+export function voixPourGenre(genre, accountVoices = [], langue = "fr") {
+  const c = castDe(langue);
+  const toutes = castVoiceOptions(accountVoices, langue);
+  const siens = new Set((c[genre] || []).map((v) => v.id));
+  return [...toutes.filter((v) => siens.has(v.voice_id)), ...toutes.filter((v) => !siens.has(v.voice_id))];
 }
 
 /** Liste pour les menus des réglages : la distribution de la langue d'abord, puis les voix du compte. */

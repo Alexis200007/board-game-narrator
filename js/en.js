@@ -280,4 +280,14 @@ export const EN = {
   "La réponse de Claude est illisible. Réessaie.": "Claude's answer couldn't be read. Try again.",
   "Claude Code est introuvable sur l'ordinateur.": "Claude Code wasn't found on the computer.",
   "Claude a mis trop de temps à répondre. Réessaie.": "Claude took too long to answer. Try again.",
+  // Voix des personnages
+  "{nom} : changer sa voix": "{nom}: change voice",
+  "Voix de {nom}": "Voice of {nom}",
+  "Voix du compte": "Account voice",
+  "{nom} parle maintenant avec {voix}": "{nom} now speaks with {voix}",
+  "Changer": "Change",
+  "Les personnages apparaissent ici après leur première réplique.": "Characters appear here after their first line.",
+  "Voix des personnages": "Character voices",
+  "Touche un personnage pour lui donner une autre voix. Tu peux aussi toucher son nom pendant la lecture.": "Tap a character to give them another voice. You can also tap their name while a card is read.",
+  "Ses prochaines répliques utiliseront la voix choisie.": "Their next lines will use the voice you choose.",
 };

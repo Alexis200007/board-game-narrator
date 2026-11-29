@@ -84,6 +84,11 @@
         </form>
       </article>
       <article class="sheet panel">
+        <h3>Voix des personnages</h3>
+        <p class="hint">Touche un personnage pour lui donner une autre voix. Tu peux aussi toucher son nom pendant la lecture.</p>
+        <ol id="jeu-voix" class="plain-list"></ol>
+      </article>
+      <article class="sheet panel">
         <h3>Livret de règles</h3>
         <p class="hint">Ajoute le livret une fois, en PDF (même gros) ou en photos des pages : l'aide aux règles s'en sert pour répondre.</p>
         <ol id="jeu-travaux" class="plain-list"></ol>
@@ -304,6 +309,13 @@
     </form>
   </dialog>
 
+
+  <dialog id="voix-dialog" aria-labelledby="voix-titre">
+    <h2 id="voix-titre" tabindex="-1" autofocus></h2>
+    <p class="hint">Ses prochaines répliques utiliseront la voix choisie.</p>
+    <ol id="voix-list" class="plain-list games"></ol>
+    <div class="dialog-actions"><button type="button" id="voix-fermer" class="btn">Fermer</button></div>
+  </dialog>
 
   <dialog id="demande" aria-labelledby="demande-titre">
     <form id="demande-form">

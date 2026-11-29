@@ -3,7 +3,7 @@ import { createEcran } from "./ecran.js";
 import { afficherCouts } from "./couts.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { t, tErreur, langue, enTeteLangue, traduirePage } from "./i18n.js";
-import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees } from "./voices.js";
+import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees, voixPourGenre } from "./voices.js";
 import { analyzeImage } from "./claude.js";
 import { synthesize, listVoices, ttsText } from "./tts.js";
 import { createPlayer } from "./player.js";
@@ -366,13 +366,20 @@ function renderResult() {
     const li = document.createElement("li");
     li.className = `line ${s.role}`;
     if (s.role !== "narrateur") {
-      const who = document.createElement("span");
+      // Un personnage nommé : toucher son nom change sa voix.
+      const who = document.createElement(s.role === "personnage" && s.personnage.trim() ? "button" : "span");
       who.className = "who";
       if (s.role === "personnage") {
         const pawn = document.createElement("span");
         pawn.className = "pawn";
         pawn.style.setProperty("--pawn", pawnColor(segmentVoices[i]));
         who.append(pawn, s.personnage || t("Personnage"));
+        if (who.tagName === "BUTTON") {
+          who.type = "button";
+          who.classList.add("who-btn");
+          who.setAttribute("aria-label", t("{nom} : changer sa voix", { nom: s.personnage }));
+          who.addEventListener("click", (e) => { e.stopPropagation(); choisirVoix(s.personnage, s.genre, i); });
+        }
       } else {
         who.textContent = t("Règle");
       }
@@ -404,6 +411,57 @@ $("btn-retry").addEventListener("click", () => {
   hideError();
   if (lastJob) (lastJob.livret ? addLivretPhoto : translate)(lastJob);
 });
+
+// ---------- Voix d'un personnage, choisie à la main ----------
+const nomAffiche = (cle) => cle.replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+const nomDeVoix = (id) => castVoiceOptions(voiceList, langue).find((v) => v.voice_id === id)?.name || t("Voix du compte");
+/** ligne : passage de la carte affichée à rejouer avec la nouvelle voix. */
+async function choisirVoix(nom, genre = null, ligne = null) {
+  const actuelle = caster.toJSON().assigned[nom.trim().toLowerCase()];
+  $("voix-titre").textContent = t("Voix de {nom}", { nom: nomAffiche(nom) });
+  const liste = $("voix-list");
+  const remplir = () => liste.replaceChildren(...voixPourGenre(genre, voiceList, langue).map((v) => {
+    const li = document.createElement("li");
+    if (v.voice_id === actuelle) li.className = "actif";
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "link", textContent: v.name });
+    if (v.voice_id === actuelle) b.setAttribute("aria-current", "true");
+    b.addEventListener("click", () => {
+      fermer($("voix-dialog"));
+      if (v.voice_id === actuelle) return;
+      caster.choisir(nom, v.voice_id);
+      saveCaster();
+      renderVoixPersonnages();
+      avis(t("{nom} parle maintenant avec {voix}", { nom: nomAffiche(nom), voix: v.name }));
+      if (ligne === null || !analysis || $("view-result").hidden) return;
+      segmentVoices = analysis.segments.map((s) => caster.voiceFor(s));
+      player.clear();
+      renderResult();
+      unlockAudio();
+      player.playFrom(ligne, 1);
+    });
+    li.append(b);
+    return li;
+  }));
+  remplir();
+  ouvrir($("voix-dialog"));
+  if (!voiceList.length) { await ensureVoices().catch(() => {}); if ($("voix-dialog").open) remplir(); }
+}
+$("voix-fermer").addEventListener("click", () => fermer($("voix-dialog")));
+
+/** « Le jeu » : les personnages déjà rencontrés par le groupe et leur voix. */
+function renderVoixPersonnages() {
+  const assigned = Object.entries(caster.toJSON().assigned).sort(([a], [b]) => a.localeCompare(b));
+  $("jeu-voix").replaceChildren(...(assigned.length ? assigned.map(([cle, id]) => {
+    const li = document.createElement("li");
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "link grow" });
+    b.append(Object.assign(document.createElement("span"), { className: "nom", textContent: nomAffiche(cle) }),
+      Object.assign(document.createElement("span"), { className: "meta", textContent: nomDeVoix(id) }));
+    b.setAttribute("aria-label", t("{nom} : changer sa voix", { nom: nomAffiche(cle) }));
+    b.addEventListener("click", () => choisirVoix(cle));
+    li.append(b, Object.assign(document.createElement("span"), { className: "changer", textContent: t("Changer"), ariaHidden: "true" }));
+    return li;
+  }) : [emptyItem(t("Les personnages apparaissent ici après leur première réplique."))]));
+}
 
 // ---------- Réglages ----------
 async function ensureVoices() {
@@ -498,6 +556,7 @@ $("btn-new-game").addEventListener("click", async () => {
   if (!await demander({ titre: t("Oublier les voix ?"), texte: t("Les personnages de ce groupe recevront de nouvelles voix à la prochaine carte."), oui: t("Oublier"), danger: true })) return;
   caster.reset();
   saveCaster();
+  if (currentGame) renderVoixPersonnages();
   avis(t("Voix des personnages oubliées"));
 });
 
@@ -597,7 +656,7 @@ function updateHome() {
 }
 
 // Choix du jeu : la dernière liste connue s'affiche tout de suite, puis se met à jour.
-for (const id of ["jeux-dialog", "groupes-dialog", "demande"]) fenetreDouce($(id));
+for (const id of ["jeux-dialog", "groupes-dialog", "demande", "voix-dialog"]) fenetreDouce($(id));
 preparerVuePage();
 preparerDeconnexion($("btn-deconnexion"));
 $("jeux-dialog").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fermer($("jeux-dialog")); });
@@ -726,6 +785,7 @@ function renderJeu() {
     }
     return li;
   }));
+  renderVoixPersonnages();
   $("parties-titre").textContent = g.groupes.length > 1 ? t("Parties de « {nom} »", { nom: groupeActif.nom }) : t("Parties");
 
   $("jeu-parties").replaceChildren(...[...groupeActif.parties].reverse().map((p, idx) => {
