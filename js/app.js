@@ -12,7 +12,7 @@ import { initialRect, moveRect, resizeRect, rescaleRect, toNaturalCrop } from ".
 import { jeuxApi } from "./api.js";
 import { createLecteur, createDecoupeur, textePourVoix } from "./vocal.js";
 import { createTranscription, createVeille, createPorte, createConfirmation, seuilParole, createVoixDirecte, ouvrirSon, sansEcho, estArret, assezPourCouper } from "./direct.js";
-import { entrer, ouvrir, fermer, fenetreDouce, createFlot, parImage } from "./mouvement.js";
+import { entrer, ouvrir, fermer, fenetreDouce, createFlot, parImage, boutonFichier } from "./mouvement.js";
 import { blocReferences, preparerVuePage, aSurprises } from "./references.js";
 import { createAmbiance } from "./ambiance.js";
 
@@ -23,12 +23,17 @@ const CASTER_KEY = "narrateur-jeux:personnages";
 
 traduirePage();
 let settings = loadSettings();
-/** Grand texte et contraste renforcé : des classes sur la page, réglées sur chaque téléphone. */
+/** Thème, grand texte et contraste renforcé : des classes sur la page, réglées sur chaque téléphone. */
+const sombreTelephone = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
 function appliquerAffichage() {
+  const clair = settings.theme === "clair" || (settings.theme === "auto" && sombreTelephone && !sombreTelephone.matches);
+  document.documentElement.classList.toggle("theme-clair", clair);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", clair ? "#e7e2d6" : "#1d3b33");
   document.documentElement.classList.toggle("texte-grand", Boolean(settings.grandTexte));
   document.documentElement.classList.toggle("contraste", Boolean(settings.contraste));
 }
 appliquerAffichage();
+sombreTelephone?.addEventListener?.("change", () => { if (settings.theme === "auto") appliquerAffichage(); });
 if (settings.langue !== langue) { settings.langue = langue; saveSettings(settings); }
 // Distribution française par défaut (voir js/voices.js) ; les choix des réglages la remplacent rôle par rôle.
 if (!settings.voices.narrateur) { settings.voices = defaultRoles(langue); saveSettings(settings); }
@@ -698,6 +703,7 @@ function openSettings() {
   $("set-rate").value = settings.rate;
   $("set-ambiance").checked = settings.ambiance;
   $("set-grand").checked = Boolean(settings.grandTexte);
+  $("set-theme").value = settings.theme || "sombre";
   $("set-contraste").checked = Boolean(settings.contraste);
   $("rate-out").textContent = fmtVitesse(Number(settings.rate));
   fillVoiceSelects();
@@ -728,6 +734,7 @@ $("set-ambiance").addEventListener("change", (e) => {
   if (!settings.ambiance) ambiance.fadeOut();
   enregistrer();
 });
+$("set-theme").addEventListener("change", (e) => { settings.theme = e.target.value; appliquerAffichage(); enregistrer(); });
 $("set-grand").addEventListener("change", (e) => { settings.grandTexte = e.target.checked; appliquerAffichage(); enregistrer(); });
 $("set-contraste").addEventListener("change", (e) => { settings.contraste = e.target.checked; appliquerAffichage(); enregistrer(); });
 $("set-langue").addEventListener("change", (e) => {
@@ -1161,7 +1168,7 @@ $("maison-form").addEventListener("submit", async (e) => {
 
 /** Livret lu avant que l'app garde les pages : on ajoute le même PDF, sans relecture. */
 function choixPdf(g, source, fini = () => {}) {
-  const b = Object.assign(document.createElement("label"), { className: "small-btn" });
+  const b = boutonFichier(Object.assign(document.createElement("label"), { className: "small-btn" }));
   const champ = Object.assign(document.createElement("input"), { type: "file", accept: "application/pdf", hidden: true });
   const mot = Object.assign(document.createElement("span"), { textContent: t("Choisir le PDF") });
   b.append(champ, mot);
@@ -2243,6 +2250,17 @@ const majReseau = () => { $("hors-ligne").hidden = navigator.onLine !== false; }
 majReseau();
 window.addEventListener("offline", () => { majReseau(); avis(t("Hors connexion : les cartes déjà lues se réécoutent quand même")); });
 window.addEventListener("online", () => { majReseau(); avis(t("De retour en ligne")); refreshGame(); });
+
+// Interrupteurs : leur titre comme nom, le petit texte gris comme description (VoiceOver lit les deux, dans l'ordre).
+document.querySelectorAll("label input[role=switch]").forEach((inter, i) => {
+  const zone = inter.parentElement.querySelector(".libelle, .grow");
+  if (!zone) return;
+  inter.setAttribute("aria-label", [...zone.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(" ").trim());
+  const petit = zone.querySelector("small");
+  if (petit) { petit.id ||= `aide-interrupteur-${i}`; inter.setAttribute("aria-describedby", petit.id); }
+});
+// Libellés-boutons qui ouvrent l'appareil photo ou un fichier.
+for (const champ of document.querySelectorAll("label > input[type=file]")) boutonFichier(champ.parentElement);
 
 afficherApercu();
 show("home");

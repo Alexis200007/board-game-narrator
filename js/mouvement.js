@@ -13,10 +13,35 @@ export function entrer(el, sens = 0) {
   );
 }
 
-/** Ouvre une fenêtre, même si elle était en train de se fermer. */
+// Dernière commande touchée : sur iPhone, un toucher ne donne pas le focus au bouton.
+let derniereCommande = null, toucheA = 0;
+globalThis.document?.addEventListener("click", (e) => {
+  const c = e.target.closest?.("button, a, label, summary, [role=button]");
+  if (c) { derniereCommande = c; toucheA = performance.now(); }
+}, true);
+const retours = new WeakMap(); // fenêtre → commande qui l'a ouverte
+
+/** Ouvre une fenêtre, même si elle était en train de se fermer. À sa fermeture, le focus revient à la commande qui l'a ouverte. */
 export function ouvrir(dialog) {
   dialog.classList.remove("sort");
-  if (!dialog.open) dialog.showModal();
+  if (dialog.open) return;
+  const actif = document.activeElement;
+  // La commande touchée juste avant (toucher, clic) ; sinon celle qui a le focus (clavier).
+  const touchee = performance.now() - toucheA < 1500 && derniereCommande && !dialog.contains(derniereCommande) ? derniereCommande : null;
+  retours.set(dialog, touchee || (actif && actif !== document.body && !dialog.contains(actif) ? actif : null));
+  if (!dialog.dataset.retour) {
+    dialog.dataset.retour = "1";
+    dialog.addEventListener("close", () => {
+      const el = retours.get(dialog);
+      retours.delete(dialog);
+      // Pas si une autre fenêtre s'est ouverte, ou si la commande a disparu de l'écran.
+      // Après le retour de focus du navigateur (qui vise l'élément focalisé avant, pas forcément la commande touchée).
+      setTimeout(() => {
+        if (el?.isConnected && !el.closest("[hidden]") && !document.querySelector("dialog[open]")) el.focus({ preventScroll: true });
+      }, 0);
+    });
+  }
+  dialog.showModal();
 }
 
 /** Ferme une fenêtre après son animation de sortie (jouée par la classe « sort »). */
@@ -29,6 +54,23 @@ export function fermer(dialog) {
     dialog.classList.remove("sort");
     if (dialog.open) dialog.close();
   }, 170);
+}
+
+/**
+ * Un libellé qui ouvre l'appareil photo ou le choix de fichier (champ caché dedans) : annoncé comme un bouton
+ * par VoiceOver et utilisable au clavier (Entrée, Espace).
+ */
+export function boutonFichier(label) {
+  if (label.dataset.bouton) return label;
+  label.dataset.bouton = "1";
+  label.setAttribute("role", "button");
+  label.tabIndex = 0;
+  label.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    label.querySelector("input[type=file]")?.click();
+  });
+  return label;
 }
 
 /** Fermeture douce par Échap ou en touchant à côté de la fenêtre. */

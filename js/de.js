@@ -408,4 +408,8 @@ export const DE = {
   "Sections de la page": "Abschnitte der Seite",
   "Livret": "Regelheft",
   "Ta question…": "Deine Frage…",
+  "Thème": "Design",
+  "Sombre (tapis de jeu)": "Dunkel (Spieltisch)",
+  "Clair": "Hell",
+  "Comme le téléphone": "Wie das Telefon",
 };

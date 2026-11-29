@@ -187,6 +187,14 @@
 
       <h3 class="groupe-titre">Affichage</h3>
       <div class="sheet reglages">
+        <label class="ligne choix">
+          <span class="libelle">Thème</span>
+          <select id="set-theme">
+            <option value="sombre">Sombre (tapis de jeu)</option>
+            <option value="clair">Clair</option>
+            <option value="auto">Comme le téléphone</option>
+          </select>
+        </label>
         <label class="ligne bascule">
           <span class="libelle">Grand texte<small>Cartes, réponses et fiches en plus gros</small></span>
           <input id="set-grand" type="checkbox" role="switch">
@@ -376,8 +384,8 @@
     <div id="page-defile" class="page-defile"><div id="page-feuille" class="page-feuille"></div></div>
   </dialog>
 
-  <dialog id="groupes-dialog">
-    <h2 tabindex="-1" autofocus>Quel groupe ?</h2>
+  <dialog id="groupes-dialog" aria-labelledby="groupes-titre">
+    <h2 id="groupes-titre" tabindex="-1" autofocus>Quel groupe ?</h2>
     <p id="groupes-jeu" class="hint"></p>
     <ol id="groupes-list" class="plain-list games"></ol>
     <form id="groupes-form">
@@ -392,9 +400,9 @@
     </form>
   </dialog>
 
-  <dialog id="jeux-dialog">
+  <dialog id="jeux-dialog" aria-labelledby="jeux-titre">
     <form method="dialog">
-      <h2 tabindex="-1" autofocus>Quel jeu ?</h2>
+      <h2 id="jeux-titre" tabindex="-1" autofocus>Quel jeu ?</h2>
       <ol id="jeux-list" class="plain-list games"></ol>
       <label class="field">Nouveau jeu
         <input id="jeu-nom" type="text" maxlength="80" placeholder="Ex. Gloomhaven" autocomplete="off">

@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   rate: 1,
   voices: {},
   ambiance: true,
+  theme: "sombre", // "sombre", "clair" ou "auto" (celui du téléphone)
   grandTexte: false,
   contraste: false,
   jeuActif: "",

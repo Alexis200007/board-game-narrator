@@ -424,4 +424,8 @@ export const EN = {
   "Sections de la page": "Page sections",
   "Livret": "Rulebook",
   "Ta question…": "Your question…",
+  "Thème": "Theme",
+  "Sombre (tapis de jeu)": "Dark (game table)",
+  "Clair": "Light",
+  "Comme le téléphone": "Same as the phone",
 };
