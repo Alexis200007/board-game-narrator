@@ -476,7 +476,7 @@ function renderResult() {
       li.append(who);
     }
     const p = document.createElement("p");
-    p.textContent = frenchSpacing(s.texte_fr);
+    p.append(avecTermes(s.texte_fr));
     li.append(p);
     li.addEventListener("click", () => player.playFrom(i, 1));
     ol.append(li);
@@ -501,6 +501,66 @@ $("btn-retry").addEventListener("click", () => {
   hideError();
   if (lastJob) (lastJob.livret ? addLivretPhoto : translate)(lastJob);
 });
+
+// ---------- Terme de jeu touché dans une carte : sa règle ----------
+const echapper = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Texte d'un passage, avec les termes du glossaire touchables (« Épuiser (Exhaust) »). */
+function avecTermes(texte) {
+  const frag = document.createDocumentFragment();
+  const termes = Object.entries(currentGame?.glossaire || {}).filter(([en, fr]) => en && fr).sort((a, b) => b[1].length - a[1].length);
+  if (!termes.length) { frag.append(frenchSpacing(texte)); return frag; }
+  const motif = new RegExp(`(^|[^\\p{L}])(${termes.map(([, fr]) => echapper(fr)).join("|")})(\\s*\\([^)]{1,60}\\))?(?![\\p{L}])`, "giu");
+  let fin = 0;
+  for (const m of texte.matchAll(motif)) {
+    const debut = m.index + m[1].length;
+    frag.append(frenchSpacing(texte.slice(fin, debut)));
+    const trouve = termes.find(([, fr]) => fr.toLowerCase() === m[2].toLowerCase());
+    const b = Object.assign(document.createElement("button"), { type: "button", className: "terme", textContent: frenchSpacing(m[2] + (m[3] || "")) });
+    b.setAttribute("aria-label", t("{terme} : voir la règle", { terme: m[2] }));
+    b.addEventListener("click", (e) => { e.stopPropagation(); ouvrirTerme(trouve[0], trouve[1]); });
+    frag.append(b);
+    fin = debut + m[2].length + (m[3] || "").length;
+  }
+  frag.append(frenchSpacing(texte.slice(fin)));
+  return frag;
+}
+let termeOuvert = 0, termeTexte = "";
+async function ouvrirTerme(en, fr) {
+  const moi = ++termeOuvert;
+  if (!player.enPause) player.pause();
+  termeTexte = "";
+  $("terme-titre").textContent = fr.toLowerCase() === en.toLowerCase() ? fr : `${fr} (${en})`;
+  $("terme-texte").textContent = t("Je cherche dans le livret…");
+  $("terme-refs").replaceChildren();
+  $("terme-ecouter").disabled = true;
+  $("terme-ecouter").textContent = t("Écouter");
+  ouvrir($("terme-dialog"));
+  try {
+    const r = await jeuxApi.terme(currentGame.id, en, fr, settings.model);
+    if (moi !== termeOuvert) return;
+    termeTexte = r.texte;
+    $("terme-texte").textContent = frenchSpacing(r.texte);
+    if (r.refs?.length) $("terme-refs").replaceChildren(blocPages(r.refs, { ajouter: null }));
+    $("terme-ecouter").disabled = false;
+  } catch (err) {
+    if (moi === termeOuvert) $("terme-texte").textContent = err.message;
+  }
+}
+$("terme-ecouter").addEventListener("click", async () => {
+  if (!termeTexte) return;
+  unlockAudio();
+  const b = $("terme-ecouter");
+  if (b.dataset.lit) { lecteurAide.couper(); return; }
+  b.dataset.lit = "1";
+  b.textContent = t("Arrêter");
+  lecteurAide.dire(termeTexte);
+  await lecteurAide.attendre();
+  delete b.dataset.lit;
+  b.textContent = t("Écouter");
+});
+function fermerTerme() { termeOuvert++; lecteurAide.couper(); delete $("terme-ecouter").dataset.lit; fermer($("terme-dialog")); }
+$("terme-fermer").addEventListener("click", fermerTerme);
+$("terme-dialog").addEventListener("cancel", (e) => { e.preventDefault(); fermerTerme(); });
 
 // ---------- Voix d'un personnage, choisie à la main ----------
 const nomAffiche = (cle) => cle.replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
@@ -751,7 +811,7 @@ function updateHome() {
 }
 
 // Choix du jeu : la dernière liste connue s'affiche tout de suite, puis se met à jour.
-for (const id of ["jeux-dialog", "groupes-dialog", "demande", "voix-dialog"]) fenetreDouce($(id));
+for (const id of ["jeux-dialog", "groupes-dialog", "demande", "voix-dialog", "terme-dialog"]) fenetreDouce($(id));
 preparerVuePage();
 preparerDeconnexion($("btn-deconnexion"));
 $("jeux-dialog").querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); fermer($("jeux-dialog")); });

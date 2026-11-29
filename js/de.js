@@ -358,4 +358,6 @@ export const DE = {
   "Appliquer": "Übernehmen",
   "« {question} » : {reponse}": "„{question}“: {reponse}",
   "Décision du groupe enregistrée": "Entscheidung der Gruppe gespeichert",
+  "Aucun terme.": "Kein Begriff.",
+  "{terme} : voir la règle": "{terme}: Regel ansehen",
 };

@@ -358,4 +358,6 @@ export const ES = {
   "Appliquer": "Aplicar",
   "« {question} » : {reponse}": "“{question}”: {reponse}",
   "Décision du groupe enregistrée": "Decisión del grupo guardada",
+  "Aucun terme.": "Ningún término.",
+  "{terme} : voir la règle": "{terme}: ver la regla",
 };

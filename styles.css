@@ -108,6 +108,9 @@ main { padding: 8px 16px 24px; max-width: 640px; margin: 0 auto; }
 }
 .line.personnage p { font-style: italic; }
 .who-btn { border: 0; background: none; padding: 4px 0; margin: -4px 0 -3px; font-family: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+/* Terme de jeu touchable dans une carte */
+.terme { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rulebook); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.terme-texte { font: 400 19px/1.5 var(--ui); margin: 0 0 8px; min-height: 2.5em; }
 #voix-list { max-height: 52dvh; overflow-y: auto; overflow-x: hidden; }
 #jeu-voix .nom { display: block; font-weight: 700; }
 #jeu-voix .changer { flex: none; color: var(--felt); font-weight: 700; font-size: 16px; }

@@ -74,7 +74,8 @@ const listeGlossaire = (g, langue) => Object.entries(glossaireDe(g, langue)).map
 function gameView(g, images = new Set(), langue = "fr") {
   const a = g[champ("aide", langue)];
   const aide = a ? { sections: a.sections, date: a.date, perime: a.version !== versionLivret(g.livret) } : null;
-  const base = sansLangues(g, ["aide", "glossaire"]);
+  const { termes, ...reste } = sansLangues(g, ["aide", "glossaire", "termes"]);
+  const base = reste;
   const groupes = g.groupes.map((gr) => ({
     ...sansLangues(gr, ["personnages", "journal"]),
     personnages: gr[champ("personnages", langue)] || {},
@@ -600,6 +601,22 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       });
       if (flux) { envoyer({ fin: true, reponse, ...extra }); return res.end(); }
       return sendJson(res, 200, { reponse, ...extra });
+    }
+
+    // Un terme de jeu touché dans une carte : sa règle, tirée du livret, gardée tant que le livret ne change pas.
+    if (sub === "terme" && req.method === "POST") {
+      const p = await readJson(req);
+      const en = String(p.en || "").trim().slice(0, 80), fr = String(p.fr || "").trim().slice(0, 80);
+      if (!en) return sendJson(res, 400, { erreur: "Aucun terme." });
+      const version = versionLivret(jeu.livret);
+      const garde = jeu[champ("termes", langue)]?.[en];
+      if (garde && garde.version === version) return sendJson(res, 200, { texte: garde.texte, ...(garde.refs?.length ? { refs: garde.refs } : {}) });
+      const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), question: L.terme(fr || en, en), langue, actives: [] });
+      const r = await enqueue(() => runTask({ prefixe, onCout: compte("question"), content: [{ type: "text", text: texte }], system: rulesQuestionSystem({ langue }), model: p.modele || "claude-sonnet-5", effort: "low" }));
+      if (!r.ok) return sendJson(res, 502, { erreur: r.erreur });
+      const { texte: explication, extra } = lireReponse(r.text, jeu.livret);
+      await store.update(id, (j) => { (j[champ("termes", langue)] ||= {})[en] = { texte: explication, refs: extra.refs || [], version }; return j; });
+      return sendJson(res, 200, { texte: explication, ...(extra.refs ? { refs: extra.refs } : {}) });
     }
 
     // Nouvelle discussion dans Règles : l'aide repart de zéro.

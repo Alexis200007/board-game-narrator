@@ -582,3 +582,24 @@ test("décision du groupe : envoyée marquée comme telle, rendue à part des r�
     assert.equal((await api(`/api/jeux/${jeu.id}`)).body.groupes[0].reglesMaison[1].decision, true);
   });
 });
+
+test("terme touché : règle tirée du livret, gardée jusqu'au prochain changement du livret", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, text: opts.system.includes("Recopie") ? "EXHAUST: turn the card sideways." : "Tourner la carte de côté.\n[[L1 | turn the card sideways]]" }; };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    await api(`/api/jeux/${jeu.id}/livret?titre=Base`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "img" });
+    const r = await post(`/api/jeux/${jeu.id}/terme`, { en: "Exhaust", fr: "Épuiser" });
+    assert.equal(r.body.texte, "Tourner la carte de côté.");
+    assert.equal(r.body.refs.length, 1);
+    assert.match(calls.at(-1).content[0].text, /« Épuiser » \(écrit « Exhaust »/);
+    const n = calls.length;
+    await post(`/api/jeux/${jeu.id}/terme`, { en: "Exhaust", fr: "Épuiser" });
+    assert.equal(calls.length, n); // gardée
+    assert.equal((await api(`/api/jeux/${jeu.id}`)).body.termes, undefined); // pas envoyée à la page
+    await api(`/api/jeux/${jeu.id}/livret?titre=FAQ`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "img" });
+    await post(`/api/jeux/${jeu.id}/terme`, { en: "Exhaust", fr: "Épuiser" });
+    assert.equal(calls.length, n + 2); // livret changé : nouvelle explication
+    assert.equal((await post(`/api/jeux/${jeu.id}/terme`, { en: " " })).status, 400);
+  });
+});

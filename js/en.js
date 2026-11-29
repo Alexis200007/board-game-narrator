@@ -374,4 +374,6 @@ export const EN = {
   "Appliquer": "Apply",
   "« {question} » : {reponse}": "“{question}”: {reponse}",
   "Décision du groupe enregistrée": "Group ruling saved",
+  "Aucun terme.": "No term.",
+  "{terme} : voir la règle": "{terme}: see the rule",
 };
