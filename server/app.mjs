@@ -82,7 +82,11 @@ function gameView(g, images = new Set(), langue = "fr") {
     ...sansLangues(gr, ["personnages", "journal"]),
     personnages: gr[champ("personnages", langue)] || {},
     journal: gr[champ("journal", langue)] ?? null,
-    parties: gr.parties.map((p) => ({ ...sansLangues(p, ["resume"]), resume: p[champ("resume", langue)] ?? null })),
+    parties: gr.parties.map((p) => ({
+      ...sansLangues(p, ["resume"]), resume: p[champ("resume", langue)] ?? null,
+      // Carte lue sur un téléphone d'une autre langue : sa traduction pour celui-ci, si elle existe déjà.
+      cartes: p.cartes.map(({ traductions, ...c }) => (traductions?.[langue] && (c.langue || "fr") !== langue ? { ...c, analyse: traductions[langue], langue } : c)),
+    })),
   }));
   return { ...base, groupes, glossaire: glossaireDe(g, langue), aide, extensions: g.extensions || [], livret: g.livret.map(({ id, titre, texte, source, genre, extension }) => ({ id, titre, longueur: texte.length, ...(source ? { source } : {}), ...(genre ? { genre } : {}), ...(extension ? { extension } : {}), images: images.has(source || id) })) };
 }

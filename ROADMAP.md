@@ -24,6 +24,7 @@ Done when a full evening runs on two phones with no lost card and a known cost.
 | ✅ Expansions you switch on per group | Answers must match what is on the table | M |
 | ✅ House rules, always labelled as such | Keeps "official" and "ours" apart | S |
 | ✅ "Wrong answer?" button that saves the case to the test set | Quality improves with use | S |
+| ✅ Confirmed rulings: the corrected answer can guide future answers, labelled as the group's ruling | Corrections should be used, not only tested | S |
 
 Done when the test set passes at an agreed rate on three very different games.
 
@@ -33,10 +34,12 @@ Done when the test set passes at an agreed rate on three very different games.
 |---|---|---|
 | ✅ Several photos in a row for long story passages | One book page is rarely the whole scene | M |
 | ✅ "What is this?": photograph a card or token and ask | Already offered elsewhere; natural next to our reader | M |
-| Larger text, stronger contrast, full VoiceOver pass | Many players can't read small cards; tests need real users | M |
-| Teach me: short spoken lesson before the first game, with questions | Builds on "My turn" | M |
-| Guided setup, step by step, with page pictures | Not found in the apps surveyed | M |
-| Follow along: the same card and voice on every phone, or one speaker and several texts | Each player can have their own language | L |
+| ✅ Larger text and stronger contrast | Many players can't read small cards | S |
+| Full VoiceOver pass, tested with real users | Tests need real users | M |
+| ✅ Learn the game: spoken lesson before the first game | Builds on "My turn" | M |
+| ✅ Guided setup, step by step, with page pictures | Not found in the apps surveyed | M |
+| ✅ Follow the table: the same card on every phone, each in its language; one speaker or all | Each player can have their own language | L |
+| ✅ Tap a game term in a card to hear its rule | Only possible because we read the card aloud | S |
 
 Done when someone new can set up and start a game without reading the rulebook.
 
@@ -46,7 +49,8 @@ Done when someone new can set up and start a game without reading the rulebook.
 |---|---|---|
 | ✅ Campaign journal: characters, places, promises, open questions | Extends "Previously…" | M |
 | Ask the story: "Who was Maren?", without spoilers | Only from cards already read | M |
-| Export a session as text or audio | A souvenir, for private use | M |
+| ✅ Export a session as text or audio | A souvenir, for private use | M |
+| ✅ No spoilers in campaigns; secret content closed until opened | Campaign apps all hide spoilers | M |
 | ✅ Choose a character's voice by hand | Players care about voices | S |
 
 ## 5. Other languages
@@ -54,7 +58,8 @@ Done when someone new can set up and start a game without reading the rulebook.
 | Feature | Why | Size |
 |---|---|---|
 | ✅ Spanish and German: texts, instructions for Claude, premade multilingual voices | Wider audience | M each |
-| Native Spanish and German voices from the voice library, and a check by native speakers | Premade voices speak these languages but weren't made for them | S |
+| ✅ Native Spanish and German voices from the voice library | Premade voices speak these languages but weren't made for them | S |
+| Check of the Spanish and German texts by native speakers | Machine-written translations | S |
 
 ## Not planned for now
 

@@ -25,6 +25,13 @@ L'app tourne sur ton ordinateur et tu l'ouvres sur l'iPhone par Tailscale. La tr
 - **Qu'est-ce que c'est ?** : dans Règles, l'appareil photo joint une photo de carte ou de jeton à la question.
 - **Voix au choix** : touche le nom d'un personnage pendant la lecture (ou « Le jeu » → Voix des personnages) pour lui donner une autre voix.
 - **Règles maison, FAQ et extensions** : chaque groupe a ses règles maison, toujours signalées comme telles. La FAQ et l'errata officiels passent avant le livret. Les pages d'une extension ne servent qu'aux groupes qui l'activent.
+- **Terme de jeu** : touche un terme souligné pendant la lecture pour entendre sa règle, avec la page du livret.
+- **Apprendre le jeu** (depuis « Mon tour ») : la mise en place pas à pas, avec la page de chaque étape, et une leçon à écouter avant la première partie.
+- **Décisions du groupe** : après « Réponse fausse ? », la bonne réponse peut guider les prochaines réponses, toujours signalée comme décision du groupe.
+- **Pas de surprise gâchée** : un réglage par jeu pour les campagnes ; un contenu secret (enveloppe, boîte) reste fermé jusqu'à ce qu'un groupe l'ouvre.
+- **Suivre la table** : les cartes lues sur un téléphone s'affichent sur les autres du groupe, chacun dans sa langue, à voix haute ou en texte seulement.
+- **Exporter une partie** en texte ou en un seul MP3, par le partage du téléphone.
+- **Grand texte et contraste renforcé** dans les réglages.
 - **Sans connexion** : les cartes déjà écoutées sur un téléphone se réécoutent sans réseau. Après un appel ou un changement d'app, la lecture reprend un peu avant l'endroit coupé.
 - **Ambiance sonore** sous la narration. Elle se coupe dans les réglages.
 

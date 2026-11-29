@@ -688,3 +688,21 @@ test("suivre la table : la carte lue est annoncée au groupe, traduite une fois 
     assert.equal((await post(`/api/jeux/${jeu.id}/cartes/traduire`, { ...demande, index: 5 })).status, 404);
   });
 });
+
+test("historique : une carte lue dans une autre langue montre sa traduction, quand elle existe", async () => {
+  const runTask = async () => ({ ok: true, data: carte("Le vent souffle.") });
+  const runClaude = async () => ({ ok: true, data: carte("The wind blows.", { texte_original: "The wind blows." }) });
+  await withApp({ runTask, runClaude }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    await api(`/api/analyser?jeu=${jeu.id}`, { method: "POST", body: "img", headers: { "X-Langue": "en" } });
+    const premiere = () => api(`/api/jeux/${jeu.id}`).then((r) => r.body.groupes[0].parties[0].cartes[0]);
+    assert.equal((await premiere()).analyse.segments[0].texte_fr, "The wind blows.");
+    const p = (await premiere());
+    const partie = (await api(`/api/jeux/${jeu.id}`)).body.groupes[0].parties[0].id;
+    await post(`/api/jeux/${jeu.id}/cartes/traduire`, { partie, index: 0 });
+    const c = await premiere();
+    assert.equal(c.analyse.segments[0].texte_fr, "Le vent souffle.");
+    assert.equal(c.traductions, undefined);
+    assert.equal(p.langue, "en");
+  });
+});

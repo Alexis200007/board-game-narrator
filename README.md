@@ -8,7 +8,7 @@ Take a photo of a card, rule or story passage from a board game. The app transla
 |:---:|:---:|:---:|:---:|
 | <img src="docs/images/home.jpg" width="200" alt="Home screen with a large card to photograph"> | <img src="docs/images/reading.jpg" width="200" alt="Translated card, with the line being read highlighted"> | <img src="docs/images/rules.jpg" width="200" alt="Rules answer with the rulebook page and the passage highlighted"> | <img src="docs/images/my-turn.jpg" width="200" alt="Quick reference of the turn and actions"> |
 
-The interface, translations and voices are available in **English**, **French**, **Spanish** and **German** (Settings → Language). Spanish and German use ElevenLabs' multilingual premade voices and haven't been checked by a native speaker yet. Cards can be in any language.
+The interface, translations and voices are available in **English**, **French**, **Spanish** and **German** (Settings → Language). Spanish and German use native voices from the ElevenLabs voice library (paid plan; premade voices otherwise) and haven't been checked by a native speaker yet. Cards can be in any language.
 
 It is a web app made for the phone. It runs on your own computer or [server](docs/DEPLOY.md): Claude reads and translates, through [Claude Code](https://claude.com/claude-code) (your Claude plan) or the Anthropic API (your key), and [ElevenLabs](https://elevenlabs.io) provides the voices.
 
@@ -26,6 +26,13 @@ It is a web app made for the phone. It runs on your own computer or [server](doc
 - **What is this?:** in Rules, the camera attaches a photo of a card or token to your question.
 - **Pick a voice:** tap a character's name while a card is read to give them another voice.
 - **House rules, FAQ and expansions:** each group has its own house rules, always shown as such. Official FAQ and errata win over the rulebook. Expansion pages only count for the groups that switch them on.
+- **Tap a game term** in a card being read to hear its rule, with the rulebook page.
+- **Learn the game** (from My turn): step-by-step setup with each step's page, and a spoken lesson before the first game.
+- **Confirmed rulings:** after "Wrong answer?", the group can apply the right answer to future answers, always shown as its ruling.
+- **No spoilers:** a per-game switch for campaigns; secret content (envelopes, boxes) stays closed until a group opens it.
+- **Follow the table:** cards read on one phone show on the group's other phones, each in its own language, read aloud or text only.
+- **Export a session** as text or as one MP3, through the phone's share sheet.
+- **Larger text and stronger contrast** in Settings.
 - **Offline replay:** cards already played on a phone can be replayed without a connection. After a call or an app switch, reading resumes a little before the cut.
 
 ## Requirements
