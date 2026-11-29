@@ -404,4 +404,8 @@ export const ES = {
   "Une carte a été lue à la table : elle est dans l'historique": "Se ha leído una carta en la mesa: está en el historial",
   "Carte de la table": "Carta de la mesa",
   "bibliothèque": "biblioteca",
+  "Hors connexion": "Sin conexión",
+  "Sections de la page": "Secciones de la página",
+  "Livret": "Reglamento",
+  "Ta question…": "Tu pregunta…",
 };

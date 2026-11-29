@@ -86,12 +86,21 @@
 
     <section id="view-jeu" hidden>
       <h2 id="jeu-titre" class="cache-visuel">Le jeu</h2>
-      <article class="sheet panel">
+      <nav class="sections" aria-label="Sections de la page">
+        <button type="button" data-section="sec-parties">Parties</button>
+        <button type="button" data-section="sec-groupes">Groupes</button>
+        <button type="button" data-section="sec-maison">Règles maison</button>
+        <button type="button" data-section="sec-voix">Voix</button>
+        <button type="button" data-section="sec-livret">Livret</button>
+        <button type="button" data-section="jeu-extensions-bloc">Extensions</button>
+        <button type="button" data-section="sec-glossaire">Glossaire</button>
+      </nav>
+      <article id="sec-parties" class="sheet panel">
         <h3 id="parties-titre">Parties</h3>
         <ol id="jeu-parties" class="plain-list"></ol>
         <button id="btn-nouvelle-partie" class="btn btn-fort">Commencer une nouvelle partie</button>
       </article>
-      <article class="sheet panel">
+      <article id="sec-groupes" class="sheet panel">
         <h3>Groupes</h3>
         <p class="hint">Chaque groupe a ses parties, son historique et les voix de ses personnages. Le livret et le glossaire sont partagés.</p>
         <ol id="jeu-groupes" class="plain-list"></ol>
@@ -100,7 +109,7 @@
           <button class="btn btn-ink">Créer</button>
         </form>
       </article>
-      <article class="sheet panel">
+      <article id="sec-maison" class="sheet panel">
         <h3 id="maison-titre">Règles maison</h3>
         <p class="hint">Les règles que votre groupe joue autrement. Les réponses les signalent toujours comme règles maison, jamais comme officielles.</p>
         <ol id="jeu-maison" class="plain-list"></ol>
@@ -109,12 +118,12 @@
           <button class="btn btn-ink">Ajouter</button>
         </form>
       </article>
-      <article class="sheet panel">
+      <article id="sec-voix" class="sheet panel">
         <h3>Voix des personnages</h3>
         <p class="hint">Touche un personnage pour lui donner une autre voix. Tu peux aussi toucher son nom pendant la lecture.</p>
         <ol id="jeu-voix" class="plain-list"></ol>
       </article>
-      <article class="sheet panel">
+      <article id="sec-livret" class="sheet panel">
         <h3>Livret de règles</h3>
         <p class="hint">Ajoute le livret une fois, en PDF (même gros) ou en photos des pages : l'aide aux règles s'en sert pour répondre.</p>
         <ol id="jeu-travaux" class="plain-list"></ol>
@@ -141,7 +150,7 @@
         <p class="hint">Active celles que ce groupe utilise : les réponses ne tiennent compte que de celles-là. Un contenu secret reste fermé jusqu'à ce que le groupe l'ouvre.</p>
         <ol id="jeu-extensions" class="plain-list"></ol>
       </article>
-      <article class="sheet panel">
+      <article id="sec-glossaire" class="sheet panel">
         <h3>Glossaire</h3>
         <p class="hint">Les traductions retenues pour ce jeu. Claude les réutilise à chaque carte.</p>
         <ol id="jeu-glossaire" class="glossary"></ol>
@@ -326,7 +335,7 @@
       <button type="button" id="chat-photo-retirer" class="remove" aria-label="Retirer la photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
     </div>
     <div class="composer">
-      <textarea id="chat-input" rows="1" placeholder="Une question sur les règles…" enterkeyhint="send" aria-label="Ta question"></textarea>
+      <textarea id="chat-input" rows="1" placeholder="Ta question…" enterkeyhint="send" aria-label="Ta question"></textarea>
       <label class="micro" aria-label="Photographier une carte ou un jeton pour poser une question">
         <input id="photo-question" type="file" accept="image/*" capture="environment" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12.6" r="3.3" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
@@ -428,6 +437,7 @@
   </dialog>
 
   <div id="avis" class="avis" role="status"></div>
+  <div id="hors-ligne" class="hors-ligne" role="status" hidden>Hors connexion</div>
 
   <audio id="audio" playsinline preload="auto"></audio>
   <script type="module" src="js/app.js"></script>

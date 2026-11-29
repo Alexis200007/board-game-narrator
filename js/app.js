@@ -17,6 +17,8 @@ import { blocReferences, preparerVuePage, aSurprises } from "./references.js";
 import { createAmbiance } from "./ambiance.js";
 
 const $ = (id) => document.getElementById(id);
+/** Défilement doux, sauf si le téléphone demande moins de mouvement. */
+const doux = () => (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 const CASTER_KEY = "narrateur-jeux:personnages";
 
 traduirePage();
@@ -71,7 +73,7 @@ const player = createPlayer(audio, {
     if (state === "chargement") for (const x of $("segments").children) x.classList.remove("chargement", "lecture");
     li.classList.remove("chargement", "lecture", "fini", "erreur");
     li.classList.add(state);
-    if (state === "lecture") { li.scrollIntoView({ behavior: "smooth", block: "center" }); sauverLecture(i); }
+    if (state === "lecture") { li.scrollIntoView({ behavior: doux(), block: "center" }); sauverLecture(i); }
     if (state === "erreur" && err) showError(t("{erreur}. Le texte reste affiché.", { erreur: err.message.replace(/.$/, "") }), false);
   },
 });
@@ -908,7 +910,7 @@ for (const b of document.querySelectorAll(".tab")) {
     hideError();
     const tab = b.dataset.tab;
     if (tab === "historique" && vueActuelle === tab && histoFiltre) return openHistorique();
-    if (tab === vueActuelle) return window.scrollTo({ top: tab === "regles" ? document.documentElement.scrollHeight : 0, behavior: "smooth" });
+    if (tab === vueActuelle) return window.scrollTo({ top: tab === "regles" ? document.documentElement.scrollHeight : 0, behavior: doux() });
     if (tab === "home") return show("home");
     if (!currentGame) await jeuPret; // jeu encore en chargement à l'ouverture
     if (!currentGame) return openGamePicker();
@@ -980,7 +982,8 @@ function renderJeu() {
     return li;
   }));
   renderVoixPersonnages();
-  $("parties-titre").textContent = g.groupes.length > 1 ? t("Parties de « {nom} »", { nom: groupeActif.nom }) : t("Parties");
+  $("parties-titre").textContent = frenchSpacing(g.groupes.length > 1 ? t("Parties de « {nom} »", { nom: groupeActif.nom }) : t("Parties"));
+  document.querySelector('.sections [data-section="jeu-extensions-bloc"]').hidden = !(g.extensions || []).length;
 
   $("jeu-parties").replaceChildren(...[...groupeActif.parties].reverse().map((p, idx) => {
     const li = document.createElement("li");
@@ -1088,11 +1091,21 @@ $("jeu-surprise").addEventListener("change", async (e) => {
   } catch (err) { e.target.checked = !e.target.checked; showError(err.message, false); }
 });
 
+// Raccourcis de la page « Le jeu ».
+for (const b of document.querySelectorAll(".sections button")) {
+  b.addEventListener("click", () => {
+    const cible = $(b.dataset.section);
+    cible?.scrollIntoView({ behavior: doux(), block: "start" });
+    cible?.querySelector("h3")?.setAttribute("tabindex", "-1");
+    cible?.querySelector("h3")?.focus({ preventScroll: true });
+  });
+}
+
 /** Extensions du jeu, activées ou non pour le groupe actif. */
 function renderExtensions(g, groupe) {
   const exts = g.extensions || [];
   $("jeu-extensions-bloc").hidden = !exts.length;
-  $("extensions-titre").textContent = g.groupes.length > 1 ? t("Extensions de « {nom} »", { nom: groupe.nom }) : t("Extensions");
+  $("extensions-titre").textContent = frenchSpacing(g.groupes.length > 1 ? t("Extensions de « {nom} »", { nom: groupe.nom }) : t("Extensions"));
   $("jeu-extensions").replaceChildren(...exts.map((e) => {
     const li = document.createElement("li");
     const label = Object.assign(document.createElement("label"), { className: "grow bascule" });
@@ -1120,7 +1133,7 @@ function renderExtensions(g, groupe) {
 /** Règles maison du groupe actif. */
 function renderMaison(g, groupe) {
   const regles = groupe.reglesMaison || [];
-  $("maison-titre").textContent = g.groupes.length > 1 ? t("Règles maison de « {nom} »", { nom: groupe.nom }) : t("Règles maison");
+  $("maison-titre").textContent = frenchSpacing(g.groupes.length > 1 ? t("Règles maison de « {nom} »", { nom: groupe.nom }) : t("Règles maison"));
   $("jeu-maison").replaceChildren(...(regles.length ? regles.map((r) => {
     const li = document.createElement("li");
     const nom = Object.assign(document.createElement("span"), { className: "grow" });
@@ -1526,7 +1539,7 @@ $("apprendre-ecouter").addEventListener("click", async () => {
   for (const [i, p] of a.lecon.entries()) {
     if (moi !== leconLue) return;
     titres[i]?.classList.add("lu");
-    titres[i]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    titres[i]?.scrollIntoView({ behavior: doux(), block: "center" });
     lecteurAide.dire(`${p.titre}.\n${p.texte}`);
     const err = await lecteurAide.attendre();
     titres[i]?.classList.remove("lu");
@@ -1698,7 +1711,7 @@ let chatOccupe = false;
 
 const chat = () => $("chat");
 const presDuBas = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
-const versLeBas = (smooth = false) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+const versLeBas = (smooth = false) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? doux() : "auto" });
 
 /** photo : adresse de l'image jointe, ou true si elle n'est plus sur ce téléphone. */
 function msgJoueur(texte, photo = null) {
@@ -2226,8 +2239,10 @@ $("btn-precedemment").addEventListener("click", async () => {
 
 // Hors connexion : l'app et les cartes déjà lues restent là (sw.js et js/tts.js).
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-window.addEventListener("offline", () => avis(t("Hors connexion : les cartes déjà lues se réécoutent quand même")));
-window.addEventListener("online", () => { avis(t("De retour en ligne")); refreshGame(); });
+const majReseau = () => { $("hors-ligne").hidden = navigator.onLine !== false; };
+majReseau();
+window.addEventListener("offline", () => { majReseau(); avis(t("Hors connexion : les cartes déjà lues se réécoutent quand même")); });
+window.addEventListener("online", () => { majReseau(); avis(t("De retour en ligne")); refreshGame(); });
 
 afficherApercu();
 show("home");

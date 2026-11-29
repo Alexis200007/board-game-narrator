@@ -420,4 +420,8 @@ export const EN = {
   "Une carte a été lue à la table : elle est dans l'historique": "A card was read at the table: it's in History",
   "Carte de la table": "Card from the table",
   "bibliothèque": "library",
+  "Hors connexion": "Offline",
+  "Sections de la page": "Page sections",
+  "Livret": "Rulebook",
+  "Ta question…": "Your question…",
 };
