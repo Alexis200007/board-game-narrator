@@ -332,4 +332,12 @@ export const EN = {
   "Aucune photo reçue.": "No photo received.",
   "Le texte continue ? Ajouter la suite": "Text continues? Add the next part",
   "Photo {n} : les {n} photos seront lues comme un seul texte": "Photo {n}: the {n} photos will be read as one text",
+  // Photo jointe à une question
+  "Photo jointe": "Attached photo",
+  "Photo jointe à la question": "Photo attached to the question",
+  "Retirer la photo": "Remove the photo",
+  "Photographier une carte ou un jeton pour poser une question": "Photograph a card or token to ask about it",
+  "Joindre": "Attach",
+  "Avec une photo": "With a photo",
+  "Qu'est-ce que c'est, et comment ça marche dans le jeu ?": "What is this, and how does it work in the game?",
 };

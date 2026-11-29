@@ -48,8 +48,8 @@ function readBody(req, maxBytes) {
     req.on("error", reject);
   });
 }
-async function readJson(req) {
-  try { return JSON.parse((await readBody(req, 256 * 1024)).toString("utf8")); } catch { return {}; }
+async function readJson(req, max = 256 * 1024) {
+  try { return JSON.parse((await readBody(req, max)).toString("utf8")); } catch (err) { if (err.status === 413) throw err; return {}; }
 }
 
 const statusOf = (err) => err?.statusCode ?? err?.status ?? 0;
@@ -558,21 +558,23 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     }
 
     if (sub === "question" && req.method === "POST") {
-      const p = await readJson(req);
+      const p = await readJson(req, 8 * 1024 * 1024); // avec une photo jointe
       const question = String(p.question || "").trim().slice(0, 2000);
       if (!question) return sendJson(res, 400, { erreur: "Écris une question." });
+      const photo = typeof p.image === "string" && p.image.length > 100 ? p.image : null;
       const groupe = findGroupe(jeu, p.groupe);
       const partie = findPartie(groupe, p.partie);
       const derniere = partie.cartes.at(-1);
       const echanges = partie.discussion.slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n");
-      const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), carte: derniere ? textOf(derniere.analyse) : "", echanges, question, langue, ...optionsGroupe(groupe) });
+      const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), carte: derniere ? textOf(derniere.analyse) : "", echanges, question: photo ? `${question}\n${L.photoJointe}` : question, langue, ...optionsGroupe(groupe) });
       // ?flux=1 : la réponse part au fil de l'écriture, une ligne JSON par morceau (comme un chat d'IA).
       const flux = new URL(req.url, "http://localhost").searchParams.get("flux") === "1";
       const envoyer = (obj) => res.write(JSON.stringify(obj) + "\n");
       if (flux) res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
       const r = await enqueue(() => runTask({
         prefixe, onCout: compte("question"),
-        content: [{ type: "text", text: texte }], system: rulesQuestionSystem({ vocal: p.vocal === true, langue }), model: p.modele || "claude-opus-5", effort: p.vocal === true ? "low" : "medium",
+        content: [{ type: "text", text: texte }, ...(photo ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo } }] : [])],
+        system: rulesQuestionSystem({ vocal: p.vocal === true, langue }), model: p.modele || "claude-opus-5", effort: p.vocal === true ? "low" : "medium",
         onText: flux ? createFiltreReferences((morceau) => envoyer({ morceau })) : null,
       }));
       if (!r.ok) {
@@ -582,7 +584,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const now = new Date().toISOString();
       const { texte: reponse, extra } = lireReponse(r.text, jeu.livret, groupe.reglesMaison);
       await store.update(id, (j) => {
-        findPartie(findGroupe(j, groupe.id), partie.id).discussion.push({ role: "joueur", texte: question, date: now }, { role: "aide", texte: reponse, date: now, ...extra });
+        findPartie(findGroupe(j, groupe.id), partie.id).discussion.push({ role: "joueur", texte: question, date: now, ...(photo ? { photo: true } : {}) }, { role: "aide", texte: reponse, date: now, ...extra });
         return j;
       });
       if (flux) { envoyer({ fin: true, reponse, ...extra }); return res.end(); }

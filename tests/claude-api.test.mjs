@@ -113,3 +113,11 @@ test("mode : abonnement par défaut, même avec une clé ; sa clé n'est pas don
   assert.throws(() => modeClaude({ CLAUDE_MODE: "autre" }), /CLAUDE_MODE/);
   assert.deepEqual(claudeEnv({ ANTHROPIC_API_KEY: "x", PATH: "p" }), { PATH: "p" });
 });
+
+test("cache du livret : une photo jointe reste après la question", () => {
+  const photo = { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "x" } };
+  const c = contenuAvecCache([{ type: "text", text: "LIVRET question" }, photo], 6);
+  assert.deepEqual(c.map((b) => b.type), ["text", "text", "image"]);
+  assert.ok(c[0].cache_control);
+  assert.equal(c[2], photo);
+});

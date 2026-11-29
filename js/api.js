@@ -79,8 +79,9 @@ export const jeuxApi = {
   directFermer: (id, session) => fetch(`api/jeux/${id}/direct/${session}`, { method: "DELETE", keepalive: true }).catch(() => {}),
   directQuestion: (id, session, groupe, partie, question, onMorceau) =>
     lireFlux(`api/jeux/${id}/direct/${session}/question`, { groupe, partie, question }, onMorceau),
-  questionFlux: (id, groupe, partie, question, modele, onMorceau) =>
-    lireFlux(`api/jeux/${id}/question?flux=1`, { groupe, partie, question, modele }, onMorceau),
+  /** image : photo jointe (base64), ou null. */
+  questionFlux: (id, groupe, partie, question, modele, onMorceau, image = null) =>
+    lireFlux(`api/jeux/${id}/question?flux=1`, { groupe, partie, question, modele, ...(image ? { image } : {}) }, onMorceau),
   question: (id, groupe, partie, question, modele) => api(`api/jeux/${id}/question`, { method: "POST", json: { groupe, partie, question, modele } }),
   signaler: (id, cas) => api(`api/jeux/${id}/evaluations`, { method: "POST", json: cas }),
   couts: () => api("api/couts"),

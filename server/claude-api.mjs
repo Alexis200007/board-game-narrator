@@ -47,9 +47,9 @@ const modele = (m) => (MODELS.has(m) ? m : MODELE_PAR_DEFAUT);
 
 /** prefixe = début stable du texte (le livret) : mis en cache, les questions suivantes coûtent moins cher. */
 export function contenuAvecCache(content, prefixe = 0) {
-  const b = content[0];
-  if (!prefixe || content.length !== 1 || b.type !== "text" || prefixe >= b.text.length) return content;
-  return [{ type: "text", text: b.text.slice(0, prefixe), cache_control: CACHE }, { type: "text", text: b.text.slice(prefixe) }];
+  const [b, ...reste] = content; // reste : une photo jointe à la question
+  if (!prefixe || b?.type !== "text" || prefixe >= b.text.length) return content;
+  return [{ type: "text", text: b.text.slice(0, prefixe), cache_control: CACHE }, { type: "text", text: b.text.slice(prefixe) }, ...reste];
 }
 
 export function createClaudeApi({ client = null, apiKey } = {}) {

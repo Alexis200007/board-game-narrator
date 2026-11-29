@@ -494,3 +494,23 @@ test("analyse : plusieurs photos d'un même passage envoyées ensemble, dans l'o
     assert.equal(recus.at(-1), Buffer.from("img").toString("base64"));
   });
 });
+
+test("question avec une photo : image jointe après le livret, discussion marquée", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, text: "C'est un jeton Poison." }; };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    const image = "Q".repeat(400_000); // plus gros que la limite ordinaire d'une demande
+    const r = await post(`/api/jeux/${jeu.id}/question`, { question: "C'est quoi ?", image });
+    assert.equal(r.status, 200);
+    const c = calls.at(-1).content;
+    assert.equal(c[0].type, "text");
+    assert.match(c[0].text, /C'est quoi \?\n\[Le joueur a joint la photo/);
+    assert.deepEqual(c[1], { type: "image", source: { type: "base64", media_type: "image/jpeg", data: image } });
+    const disc = (await api(`/api/jeux/${jeu.id}`)).body.groupes[0].parties[0].discussion;
+    assert.equal(disc[0].photo, true);
+    assert.equal(JSON.stringify(disc).includes("QQQQ"), false); // la photo n'est pas gardée
+    await post(`/api/jeux/${jeu.id}/question`, { question: "Sans photo" });
+    assert.equal(calls.at(-1).content.length, 1);
+  });
+});

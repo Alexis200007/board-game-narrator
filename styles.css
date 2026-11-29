@@ -470,6 +470,14 @@ html:has(body.has-tabbar) { background: var(--felt-deep); }
 }
 .micro svg { width: 25px; height: 25px; }
 .micro:disabled { opacity: .35; cursor: default; }
+label.micro input { display: none; }
+/* Photo jointe à une question */
+.chat-photo { display: flex; align-items: center; gap: 10px; max-width: 640px; margin: 0 auto 8px; padding: 6px 6px 6px 8px; border-radius: 14px; background: var(--paper); color: var(--ink); font: 700 15px var(--ui); box-shadow: 0 2px 10px rgba(0, 0, 0, .25); }
+.chat-photo[hidden] { display: none; }
+.chat-photo img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; }
+.chat-photo span { flex: 1; }
+.bulle img { display: block; max-width: 180px; max-height: 180px; border-radius: 10px; margin-bottom: 6px; }
+.bulle .avec-photo { display: block; font-size: 14px; opacity: .8; margin-bottom: 4px; }
 dialog.vocal {
   position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0;
   background: var(--felt-deep); color: var(--on-felt); text-align: center;

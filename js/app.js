@@ -4,7 +4,7 @@ import { afficherCouts } from "./couts.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import { t, tErreur, langue, enTeteLangue, traduirePage } from "./i18n.js";
 import { createCaster, defaultRoles, fallbackVoiceFor, castVoiceOptions, sansVoixRetirees, voixPourGenre } from "./voices.js";
-import { analyzeImage } from "./claude.js";
+import { analyzeImage, enBase64 } from "./claude.js";
 import { synthesize, listVoices, ttsText } from "./tts.js";
 import { createPlayer } from "./player.js";
 import { loadImage, cropAndResize } from "./image.js";
@@ -150,7 +150,7 @@ function majEntete(view) {
   $("btn-retour").hidden = !profond || view === "loading";
   $("btn-settings").hidden = ["crop", "loading", "reglages"].includes(view);
 }
-const RETOURS = { reglages: () => closeSettings(), aide: () => retourAide(), result: () => retourLecture(), crop: () => { hideError(); if (cropTarget === "livret" && currentGame) return ouvrirJeu(); show("home"); } };
+const RETOURS = { reglages: () => closeSettings(), aide: () => retourAide(), result: () => retourLecture(), crop: () => { hideError(); if (cropTarget === "livret" && currentGame) return ouvrirJeu(); if (cropTarget === "question" && currentGame) return openRegles(); show("home"); } };
 $("btn-retour").addEventListener("click", () => RETOURS[vueActuelle]?.());
 
 // Question dans l'app : rend true ou le texte saisi, null si on annule.
@@ -249,7 +249,7 @@ function majSuite() {
 async function handlePhoto(file, target = "carte") {
   cropTarget = target;
   $("btn-crop-all").textContent = target === "livret" ? t("Page entière") : t("Photo entière");
-  $("btn-crop-ok").textContent = target === "livret" ? t("Ajouter") : t("Traduire");
+  $("btn-crop-ok").textContent = target === "livret" ? t("Ajouter") : target === "question" ? t("Joindre") : t("Traduire");
   hideError();
   player.clear();
   let img;
@@ -306,12 +306,37 @@ for (const ev of ["pointerup", "pointercancel"]) $("crop-frame").addEventListene
 
 $("btn-crop-ok").addEventListener("click", () => {
   unlockAudio();
-  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop: cadreActuel(), suite: [...suite] });
+  actionCadre()({ img: cropImg, crop: cadreActuel(), suite: [...suite] });
 });
 $("btn-crop-all").addEventListener("click", () => {
   unlockAudio();
-  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop: null, suite: [...suite] });
+  actionCadre()({ img: cropImg, crop: null, suite: [...suite] });
 });
+const actionCadre = () => (cropTarget === "livret" ? addLivretPhoto : cropTarget === "question" ? joindrePhoto : translate);
+
+// « Qu'est-ce que c'est ? » : une photo de carte ou de jeton jointe à une question sur les règles.
+let photoJointe = null; // { blob, url }
+$("photo-question").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (file) { suite = []; handlePhoto(file, "question"); }
+});
+async function joindrePhoto(job) {
+  const blob = await cropAndResize(job.img, job.crop, 1600);
+  retirerPhoto();
+  photoJointe = { blob, url: URL.createObjectURL(blob) };
+  $("chat-photo-img").src = photoJointe.url;
+  $("chat-photo").hidden = false;
+  openRegles();
+  majEnvoi();
+  input.focus();
+}
+function retirerPhoto() {
+  photoJointe = null; // l'image reste affichée dans la bulle envoyée
+  $("chat-photo").hidden = true;
+  majEnvoi();
+}
+$("chat-photo-retirer").addEventListener("click", () => { if (photoJointe) URL.revokeObjectURL(photoJointe.url); retirerPhoto(); });
 
 // ---------- Sélection → analyse → narration ----------
 let traduction = 0; // « Annuler » : la réponse en retard n'ouvre rien
@@ -1329,9 +1354,14 @@ const chat = () => $("chat");
 const presDuBas = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 160;
 const versLeBas = (smooth = false) => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" });
 
-function msgJoueur(texte) {
+/** photo : adresse de l'image jointe, ou true si elle n'est plus sur ce téléphone. */
+function msgJoueur(texte, photo = null) {
   const li = Object.assign(document.createElement("li"), { className: "msg joueur" });
-  li.append(Object.assign(document.createElement("div"), { className: "bulle", textContent: texte }));
+  const bulle = Object.assign(document.createElement("div"), { className: "bulle" });
+  if (typeof photo === "string") bulle.append(Object.assign(document.createElement("img"), { src: photo, alt: t("Photo jointe") }));
+  else if (photo) bulle.append(Object.assign(document.createElement("span"), { className: "avec-photo", textContent: t("Avec une photo") }));
+  bulle.append(texte);
+  li.append(bulle);
   chat().append(li);
   return li;
 }
@@ -1408,7 +1438,7 @@ function openRegles() {
   const discussion = currentPartie().discussion;
   let question = "";
   for (const m of discussion) {
-    if (m.role === "joueur") msgJoueur(question = m.texte);
+    if (m.role === "joueur") msgJoueur(question = m.texte, m.photo || null);
     else msgAide(m.texte, m.refs, question, m.maison);
   }
   if (!discussion.length) accueilChat();
@@ -1418,7 +1448,7 @@ function openRegles() {
 
 const input = $("chat-input");
 function majEnvoi() {
-  $("chat-send").disabled = chatOccupe || !input.value.trim();
+  $("chat-send").disabled = chatOccupe || (!input.value.trim() && !photoJointe);
   $("chat-micro").disabled = chatOccupe;
 }
 function ajusterHauteur() { input.style.height = "auto"; input.style.height = `${Math.min(input.scrollHeight, 140)}px`; }
@@ -1428,20 +1458,22 @@ input.addEventListener("keydown", (e) => {
 });
 $("chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const q = input.value.trim();
+  const photo = photoJointe;
+  const q = input.value.trim() || (photo ? t("Qu'est-ce que c'est, et comment ça marche dans le jeu ?") : "");
   if (!q || chatOccupe) return;
   input.value = "";
   ajusterHauteur();
-  envoyerQuestion(q);
+  retirerPhoto();
+  envoyerQuestion(q, { photo });
 });
 
 /** Rend null, ou l'erreur affichée dans la discussion. */
-async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRefs = () => {} } = {}) {
+async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRefs = () => {}, photo = null } = {}) {
   if (chatOccupe) return;
   chatOccupe = true;
   majEnvoi();
   chat().querySelector(".chat-accueil")?.remove();
-  const qLi = msgJoueur(question);
+  const qLi = msgJoueur(question, photo?.url || null);
   const rep = msgAide();
   qLi.classList.add("nouveau");
   rep.classList.add("nouveau");
@@ -1455,7 +1487,8 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
     if (suivre && !$("view-regles").hidden) versLeBas();
   });
   try {
-    const envoi = flux || ((recevoir) => jeuxApi.questionFlux(currentGame.id, currentGroupe().id, currentPartie().id, question, settings.model, recevoir));
+    const image = photo ? await enBase64(photo.blob) : null;
+    const envoi = flux || ((recevoir) => jeuxApi.questionFlux(currentGame.id, currentGroupe().id, currentPartie().id, question, settings.model, recevoir, image));
     const { reponse, refs, maison = [] } = await envoi((morceau) => {
       if (!commence) { commence = true; corps.textContent = ""; rep.classList.add("ecrit"); }
       flot.ajouter(morceau);
@@ -1480,7 +1513,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
     rep.classList.add("erreur");
     corps.textContent = err.message;
     const b = Object.assign(document.createElement("button"), { type: "button", className: "reessayer", textContent: t("Réessayer") });
-    b.addEventListener("click", () => { qLi.remove(); rep.remove(); envoyerQuestion(question); });
+    b.addEventListener("click", () => { qLi.remove(); rep.remove(); envoyerQuestion(question, { photo }); });
     rep.append(b);
     return err;
   } finally {
