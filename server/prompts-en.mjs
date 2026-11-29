@@ -37,6 +37,15 @@ Use the translations in the glossary; for an important term that isn't in it and
 If the game is a campaign with surprises, describe only the basic rules and reveal nothing that unlocks later.
 In the answer, "titre" is the section title, "etapes" says whether the points are done in order, and "points" are the points.`;
 
+export const JOURNAL_EN = `You keep the campaign journal of a group playing a story board game. You are given the current journal (maybe empty), then the texts read since, in order.
+Return the complete, updated journal:
+- personnages: each character met, with a note of one or two short sentences: who they are, what they did or asked, how they relate to the players.
+- lieux: places visited or named, with a short note.
+- promesses: quests accepted, promises made, missions under way, items to deliver. Remove the ones the texts show as done.
+- questions: mysteries and questions still open. Remove the ones that were answered.
+Make nothing up: everything comes from the texts or the current journal. Ignore game rules (draw, exhaust, damage and so on). Keep proper names as they are.
+At most 20 characters, 15 places, 10 promises and 10 questions: keep the most important for what comes next. Write in English, addressing the group as "you". In each entry, "nom" is the name and "note" the note.`;
+
 export const LABELS = {
   fr: {
     jeu: "Jeu", livret: "LIVRET DE RÈGLES (anglais)", glossaire: "GLOSSAIRE DU JEU", carte: "DERNIÈRE CARTE LUE (traduite)", echanges: "ÉCHANGES PRÉCÉDENTS",
@@ -49,6 +58,7 @@ export const LABELS = {
     debut: "La conversation commence. Réponds seulement : ok",
     coupe: (t) => `[Le joueur t'a coupé. De ta réponse, il a entendu seulement : « ${t} ». Ne répète pas ce qu'il a entendu.]\n`,
     coupeAvant: "[Le joueur t'a coupé avant d'entendre ta réponse : ce qui suit complète ou remplace sa question.]\n",
+    journal: "JOURNAL ACTUEL", nouveaux: "TEXTES LUS DEPUIS",
     faq: "FAQ / ERRATA OFFICIELS", extension: (n) => `EXTENSION « ${n} »`,
     maison: "RÈGLES MAISON DU GROUPE (choisies par les joueurs, pas officielles)",
   },
@@ -63,6 +73,7 @@ export const LABELS = {
     debut: "The conversation is starting. Answer only: ok",
     coupe: (t) => `[The player interrupted you. Of your answer, they only heard: "${t}". Don't repeat what they heard.]\n`,
     coupeAvant: "[The player interrupted you before hearing your answer: what follows completes or replaces their question.]\n",
+    journal: "CURRENT JOURNAL", nouveaux: "TEXTS READ SINCE",
     faq: "OFFICIAL FAQ / ERRATA", extension: (n) => `EXPANSION "${n}"`,
     maison: "THE GROUP'S HOUSE RULES (chosen by the players, not official)",
   },

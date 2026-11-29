@@ -514,3 +514,35 @@ test("question avec une photo : image jointe après le livret, discussion marqu�
     assert.equal(calls.at(-1).content.length, 1);
   });
 });
+
+test("journal de campagne : seulement les cartes nouvelles, journal précédent joint, par langue", async () => {
+  const calls = [];
+  const runTask = async (opts) => {
+    calls.push(opts);
+    return { ok: true, data: { personnages: [{ nom: "Maren", note: "Aubergiste." }, { nom: " ", note: "x" }], lieux: [], promesses: ["Livrer la lettre."], questions: [] } };
+  };
+  let n = 0;
+  const runClaude = async () => ({ ok: true, data: carte(`Texte ${++n}.`) });
+  await withApp({ runTask, runClaude }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    assert.equal((await post(`/api/jeux/${jeu.id}/journal`, {})).status, 409); // aucune carte
+    for (let i = 0; i < 2; i++) await api(`/api/analyser?jeu=${jeu.id}`, { method: "POST", body: "img" });
+    const r = await post(`/api/jeux/${jeu.id}/journal`, {});
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.journal.personnages, [{ nom: "Maren", note: "Aubergiste." }]);
+    assert.equal(r.body.journal.cartes, 2);
+    assert.match(calls.at(-1).content[0].text, /JOURNAL ACTUEL :\n\(vide\)[^]*Texte 1\.[^]*Texte 2\./);
+    assert.equal(calls.at(-1).schema.required.length, 4);
+    assert.equal((await post(`/api/jeux/${jeu.id}/journal`, {})).status, 409); // à jour
+
+    await api(`/api/analyser?jeu=${jeu.id}`, { method: "POST", body: "img" });
+    await post(`/api/jeux/${jeu.id}/journal`, {});
+    const q = calls.at(-1).content[0].text;
+    assert.match(q, /"Maren"/);
+    assert.doesNotMatch(q, /Texte 1\./);
+    assert.match(q, /Texte 3\./);
+    assert.deepEqual((await api(`/api/jeux/${jeu.id}`)).body.groupes[0].journal.promesses, ["Livrer la lettre."]);
+    const en = await api(`/api/jeux/${jeu.id}`, { headers: { "X-Langue": "en" } });
+    assert.equal(en.body.groupes[0].journal, null); // chaque langue a son journal
+  });
+});

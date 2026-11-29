@@ -7,6 +7,7 @@ import { errorMessageFor } from "../js/tts.js";
 import { AMBIANCES } from "../js/claude.js";
 import { newPartie, newGroupe } from "./store.mjs";
 import { audioKey } from "./audio-cache.mjs";
+import { journalSystem, JOURNAL_SCHEMA, nettoyerJournal } from "./prompts.mjs";
 import { RULES_EXTRACT_SYSTEM, rulesQuestionSystem, summarySystem, directSystem, livretPourQuestion, texteQuestion, termesPourTranscription, aideSystem, AIDE_SCHEMA, versionLivret, nettoyerAide } from "./prompts.mjs";
 import { LABELS } from "./prompts-en.mjs";
 import { MODELE_VOIX, MODELE_RAPIDE } from "./eleven.mjs";
@@ -68,9 +69,10 @@ function gameView(g, images = new Set(), langue = "fr") {
   const a = g[champ("aide", langue)];
   const aide = a ? { sections: a.sections, date: a.date, perime: a.version !== versionLivret(g.livret) } : null;
   const { aideEn, glossaireEn, ...base } = g;
-  const groupes = g.groupes.map(({ personnagesEn, ...gr }) => ({
+  const groupes = g.groupes.map(({ personnagesEn, journalEn, ...gr }) => ({
     ...gr,
     personnages: langue === "en" ? personnagesEn || {} : gr.personnages,
+    journal: (langue === "en" ? journalEn : gr.journal) ?? null,
     parties: gr.parties.map(({ resumeEn, ...p }) => ({ ...p, resume: langue === "en" ? resumeEn ?? null : p.resume })),
   }));
   return { ...base, groupes, glossaire: glossaireDe(g, langue), aide, extensions: g.extensions || [], livret: g.livret.map(({ id, titre, texte, source, genre, extension }) => ({ id, titre, longueur: texte.length, ...(source ? { source } : {}), ...(genre ? { genre } : {}), ...(extension ? { extension } : {}), images: images.has(source || id) })) };
@@ -597,6 +599,28 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const question = String(p.question || "").trim().slice(0, 2000), attendu = String(p.attendu || "").trim().slice(0, 500);
       if (!evaluations || !question || !attendu) return sendJson(res, 400, { erreur: "Écris la bonne réponse." });
       return sendJson(res, 200, { total: evaluations.ajouter(id, { question, attendu, langue, reponseFausse: String(p.reponse || "").slice(0, 4000), date: new Date().toISOString() }) });
+    }
+
+    // Journal de campagne d'un groupe : mis à jour avec les cartes lues depuis la dernière fois.
+    if (sub === "journal" && req.method === "POST") {
+      const p = await readJson(req);
+      const groupe = findGroupe(jeu, p.groupe);
+      const cartes = groupe.parties.flatMap((x) => x.cartes);
+      const avant = groupe[champ("journal", langue)] || null;
+      const nouvelles = cartes.slice(avant?.cartes || 0);
+      if (!nouvelles.length) return sendJson(res, 409, { erreur: "Aucune nouvelle carte depuis la dernière mise à jour du journal." });
+      const { date, cartes: n, ...contenu } = avant || {};
+      const lus = nouvelles.map((c) => textOf(c.analyse)).join("\n\n").slice(-60_000);
+      const r = await enqueue(() => runTask({
+        content: [{ type: "text", text: `${L.journal} :\n${avant ? JSON.stringify(contenu, null, 1) : L.vide}\n\n${L.nouveaux} :\n${lus}` }],
+        system: journalSystem(langue), schema: JOURNAL_SCHEMA, expect: "json", onCout: compte("journal"), model: p.modele || "claude-opus-5", effort: "low", timeoutMs: 300_000,
+      }));
+      if (!r.ok) return sendJson(res, 502, { erreur: r.erreur });
+      const contenuNeuf = nettoyerJournal(r.data);
+      if (!contenuNeuf) return sendJson(res, 502, { erreur: "Le journal reçu est vide. Réessaie." });
+      const journal = { ...contenuNeuf, cartes: cartes.length, date: new Date().toISOString() };
+      await store.update(id, (j) => { findGroupe(j, groupe.id)[champ("journal", langue)] = journal; return j; });
+      return sendJson(res, 200, { journal });
     }
 
     if (sub === "resume" && req.method === "POST") {

@@ -619,6 +619,20 @@ dialog.vocal.sort { animation: vocal-sort .18s ease-in forwards; }
 
 /* Pages du livret sous une réponse */
 .refs { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+/* Journal de campagne */
+.journal { margin-bottom: 22px; }
+.journal summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.journal summary::-webkit-details-marker { display: none; }
+.journal summary h3 { margin: 0; }
+.journal summary h3::after { content: " ▾"; font-size: .8em; color: var(--ink-soft); }
+.journal[open] summary h3::after { content: " ▴"; }
+.journal summary .meta { font-size: 15px; color: var(--ink-soft); }
+.journal h4 { margin: 18px 0 6px; font: 700 15px var(--ui); letter-spacing: .04em; text-transform: uppercase; color: var(--oxblood); }
+.journal ul { margin: 0; padding-left: 20px; }
+.journal li { margin: 0 0 6px; line-height: 1.45; }
+.journal .journal-maj { width: 100%; margin-top: 16px; }
+.journal .journal-maj:disabled { opacity: .55; cursor: default; }
+
 /* Plusieurs photos d'un même passage */
 .crop-pile { margin: 10px 0 0; text-align: center; color: var(--on-felt); font: 700 16px var(--ui); }
 .crop-suite { display: block; margin: 10px auto 0; padding: 10px 16px; text-align: center; color: var(--on-felt); font: 700 17px var(--ui); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }

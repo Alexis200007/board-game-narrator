@@ -1327,6 +1327,7 @@ function openHistorique(partieId = null) {
     box.append(v);
     return show("historique");
   }
+  if (!partieId) box.append(blocJournal());
   for (const [i, p] of [...toutes.entries()].reverse()) {
     if (partieId && p.id !== partieId) continue;
     box.append(Object.assign(document.createElement("h3"), { className: "histo-partie", textContent: nomDePartie(p, i + 1) }));
@@ -1339,6 +1340,60 @@ function openHistorique(partieId = null) {
     }
   }
   show("historique");
+}
+
+// Journal de campagne : personnages, lieux, promesses et questions ouvertes, tirés des cartes lues.
+let journalEnCours = null; // groupe dont le journal s'écrit
+function blocJournal() {
+  const groupe = currentGroupe(), j = groupe.journal;
+  const total = groupe.parties.reduce((n, p) => n + p.cartes.length, 0);
+  const nouvelles = total - (j?.cartes || 0);
+  const d = Object.assign(document.createElement("details"), { className: "sheet panel journal", open: Boolean(j) && settings.journalOuvert !== false });
+  d.addEventListener("toggle", () => { settings.journalOuvert = d.open; saveSettings(settings); });
+  const s = document.createElement("summary");
+  s.append(Object.assign(document.createElement("h3"), { textContent: t("Journal de campagne") }),
+    Object.assign(document.createElement("span"), { className: "meta", textContent: j ? t("Mis à jour le {date}", { date: fmtDate(j.date) }) : t("Personnages, lieux, promesses et questions ouvertes") }));
+  d.append(s);
+  const SECTIONS = [["personnages", t("Personnages")], ["lieux", t("Lieux")], ["promesses", t("Promesses et quêtes")], ["questions", t("Questions ouvertes")]];
+  for (const [cle, titre] of SECTIONS) {
+    const items = j?.[cle] || [];
+    if (!items.length) continue;
+    const ul = document.createElement("ul");
+    ul.append(...items.map((e) => {
+      const li = document.createElement("li");
+      if (typeof e === "string") li.textContent = frenchSpacing(e);
+      else li.append(Object.assign(document.createElement("strong"), { textContent: e.nom }), (langue === "fr" ? "\u202f: " : ": ") + frenchSpacing(e.note));
+      return li;
+    }));
+    d.append(Object.assign(document.createElement("h4"), { textContent: titre }), ul);
+  }
+  if (!j) d.append(Object.assign(document.createElement("p"), { className: "hint", textContent: t("Le journal rassemble ce que vos cartes ont raconté, sans rien deviner de la suite.") }));
+  const ecrit = journalEnCours === groupe.id;
+  const b = Object.assign(document.createElement("button"), { type: "button", className: "btn btn-ink journal-maj", disabled: ecrit || nouvelles <= 0 });
+  b.textContent = ecrit ? t("Écriture du journal…") : nouvelles <= 0 ? t("Le journal est à jour") : j ? t(nouvelles > 1 ? "Mettre à jour ({n} nouvelles cartes)" : "Mettre à jour (1 nouvelle carte)", { n: nouvelles }) : t("Écrire le journal");
+  b.addEventListener("click", async () => {
+    const jeu = currentGame.id, gid = groupe.id;
+    journalEnCours = gid;
+    b.disabled = true;
+    b.textContent = t("Écriture du journal…");
+    hideError();
+    try {
+      await jeuxApi.journal(jeu, gid, settings.model);
+      await refreshGame();
+      avis(t("Journal mis à jour"));
+    } catch (err) {
+      if (currentGame?.id === jeu) showError(err.message, false);
+    } finally {
+      journalEnCours = null;
+      if (vueActuelle === "historique" && !histoFiltre && currentGame?.id === jeu && currentGroupe().id === gid) {
+        const y = window.scrollY;
+        openHistorique();
+        window.scrollTo(0, y);
+      }
+    }
+  });
+  d.append(b);
+  return d;
 }
 
 // Aide aux règles : une discussion en texte, comme un chat d'IA (réponse écrite en direct ; à voix haute avec le micro)

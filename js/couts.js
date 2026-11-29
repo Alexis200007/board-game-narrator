@@ -3,7 +3,7 @@ import { t, langue } from "./i18n.js";
 
 const fmt = (v, plus = {}) => new Intl.NumberFormat(langue === "fr" ? "fr-CA" : "en-US", plus).format(v);
 const dollars = (v) => `${fmt(v, { minimumFractionDigits: 2, maximumFractionDigits: v < 0.1 ? 3 : 2 })} $${langue === "fr" ? " US" : ""}`;
-const CLAUDE = { carte: "Cartes", question: "Questions écrites", vocal: "Chat vocal", livret: "Lecture du livret", aide: "Aide-mémoire", resume: "Résumés" };
+const CLAUDE = { carte: "Cartes", question: "Questions écrites", vocal: "Chat vocal", livret: "Lecture du livret", aide: "Aide-mémoire", resume: "Résumés", journal: "Journal de campagne" };
 
 /** Additionne des soirées : type → { n, usd, caracteres, secondes }. */
 export function additionner(soirees) {

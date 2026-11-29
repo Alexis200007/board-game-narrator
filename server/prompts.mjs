@@ -1,6 +1,6 @@
 // Consignes de Claude pour le livret de règles, l'aide aux règles et le résumé de partie.
 import { codesLivret } from "./references.mjs";
-import { LABELS, rulesQuestionEn, directEn, SUMMARY_EN, AIDE_EN } from "./prompts-en.mjs";
+import { LABELS, rulesQuestionEn, directEn, SUMMARY_EN, AIDE_EN, JOURNAL_EN } from "./prompts-en.mjs";
 
 const SOURCES = `
 Les parties du livret marquées FAQ / ERRATA OFFICIELS corrigent les règles : quand elles contredisent le livret, elles l'emportent, et dis-le. Les parties marquées EXTENSION font partie du jeu de ce groupe.
@@ -91,8 +91,36 @@ Chaque point : une seule phrase courte, 25 mots au plus. Au plus 10 points par s
 Utilise les traductions du glossaire ; pour un terme important absent du glossaire, ajoute le mot anglais entre parenthèses la première fois, pour le retrouver sur le matériel.
 Si le jeu est une campagne à surprises, décris seulement les règles de base et ne révèle rien qui se débloque plus tard.`;
 
+const ENTREES = { type: "array", items: { type: "object", additionalProperties: false, required: ["nom", "note"], properties: { nom: { type: "string" }, note: { type: "string" } } } };
+const LISTE = { type: "array", items: { type: "string" } };
+export const JOURNAL_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["personnages", "lieux", "promesses", "questions"],
+  properties: { personnages: ENTREES, lieux: ENTREES, promesses: LISTE, questions: LISTE },
+};
+
+export const JOURNAL_SYSTEM = `Tu tiens le journal de campagne d'un groupe qui joue à un jeu de société à histoire. On te donne le journal actuel (peut-être vide) puis les textes lus depuis, dans l'ordre.
+Rends le journal complet, mis à jour :
+- personnages : chaque personnage rencontré, avec une note d'une ou deux phrases courtes : qui il est, ce qu'il a fait ou demandé, son lien avec les joueurs.
+- lieux : les lieux visités ou nommés, avec une note courte.
+- promesses : quêtes acceptées, promesses faites, missions en cours, objets à livrer. Retire celles que les textes montrent accomplies.
+- questions : mystères et questions encore ouvertes. Retire celles qui ont trouvé leur réponse.
+N'invente rien : tout vient des textes ou du journal actuel. Ignore les règles de jeu (piocher, épuiser, dégâts…). Garde les noms propres tels quels.
+Au plus 20 personnages, 15 lieux, 10 promesses et 10 questions : garde les plus importants pour la suite. Écris en français, au tutoiement collectif (« vous »).`;
+
+/** Garde les entrées utilisables du journal ; null s'il est vide. */
+export function nettoyerJournal(data) {
+  const texte = (v) => (typeof v === "string" ? v.trim() : "");
+  const entrees = (l, max) => (Array.isArray(l) ? l : []).map((e) => ({ nom: texte(e?.nom), note: texte(e?.note) })).filter((e) => e.nom).slice(0, max);
+  const liste = (l, max) => (Array.isArray(l) ? l : []).map(texte).filter(Boolean).slice(0, max);
+  const j = { personnages: entrees(data?.personnages, 20), lieux: entrees(data?.lieux, 15), promesses: liste(data?.promesses, 10), questions: liste(data?.questions, 10) };
+  return Object.values(j).some((l) => l.length) ? j : null;
+}
+
 export const summarySystem = (langue) => (langue === "en" ? SUMMARY_EN : SUMMARY_SYSTEM);
 export const aideSystem = (langue) => (langue === "en" ? AIDE_EN : AIDE_SYSTEM);
+export const journalSystem = (langue) => (langue === "en" ? JOURNAL_EN : JOURNAL_SYSTEM);
 
 /** Repère de la version du livret : change quand une page est ajoutée ou retirée. */
 export const versionLivret = (livret = []) => livret.map((p) => p.id).sort().join(",");
