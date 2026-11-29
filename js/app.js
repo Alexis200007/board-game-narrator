@@ -2261,6 +2261,22 @@ document.querySelectorAll("label input[role=switch]").forEach((inter, i) => {
 });
 // Libellés-boutons qui ouvrent l'appareil photo ou un fichier.
 for (const champ of document.querySelectorAll("label > input[type=file]")) boutonFichier(champ.parentElement);
+// Boutons dont le texte est dans des éléments enfants (icône + mot, nom + détail) : un nom explicite,
+// que tout lecteur d'écran lit, mis à jour quand l'app crée ou change ces boutons.
+function nommerBoutons(racine) {
+  for (const b of racine.querySelectorAll?.("button, [role=button]") || []) {
+    if (b.dataset.nomAuto === undefined && (b.hasAttribute("aria-label") || [...b.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))) continue;
+    const morceaux = [];
+    const parcours = document.createTreeWalker(b, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest("svg, [aria-hidden=true]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    while (parcours.nextNode()) { const x = parcours.currentNode.data.replace(/\s+/g, " ").trim(); if (x) morceaux.push(x); }
+    const nom = morceaux.join(", ").replace(/…,/g, "…");
+    if (nom && b.getAttribute("aria-label") !== nom) { b.setAttribute("aria-label", nom); b.dataset.nomAuto = ""; }
+  }
+}
+nommerBoutons(document);
+new MutationObserver((changements) => {
+  for (const c of changements) nommerBoutons(c.target.nodeType === 1 ? c.target.closest("button, [role=button]")?.parentElement || c.target : c.target.parentElement);
+}).observe(document.body, { childList: true, subtree: true, characterData: true });
 
 afficherApercu();
 show("home");
