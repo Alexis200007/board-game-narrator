@@ -293,4 +293,8 @@ export const EN = {
   // Lecture coupée
   "Touche « Reprendre » pour continuer la lecture": "Tap “Resume” to continue reading",
   "Reprendre la lecture": "Resume reading",
+  // Hors connexion
+  "Pas de connexion, et ce passage n'a jamais été écouté sur ce téléphone.": "No connection, and this line has never been played on this phone.",
+  "Hors connexion : les cartes déjà lues se réécoutent quand même": "Offline: cards already read can still be replayed",
+  "De retour en ligne": "Back online",
 };

@@ -112,5 +112,8 @@ test("fichiers : page servie, sortie du dossier interdite, fichiers serveur cach
     assert.notEqual((await fetch(`${base}/..%2F..%2Fwindows%2Fwin.ini`)).status, 200);
     assert.equal((await fetch(`${base}/config.local.json`)).status, 404);
     assert.equal((await fetch(`${base}/server/app.mjs`)).status, 404);
+    const sw = await fetch(`${base}/sw.js`);
+    assert.equal(sw.status, 200);
+    assert.match(sw.headers.get("content-type"), /javascript/);
   });
 });

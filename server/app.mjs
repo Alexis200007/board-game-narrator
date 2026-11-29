@@ -22,7 +22,7 @@ const TYPES = {
   ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json",
 };
 // Seuls les fichiers de la page sont servis (jamais config, serveur, tests, docs, data).
-const PUBLIC = /^(index\.html|styles\.css|manifest\.webmanifest|icon\.svg|icon-180\.png|js[\\/][\w-]+\.js)$/;
+const PUBLIC = /^(index\.html|styles\.css|sw\.js|manifest\.webmanifest|icon\.svg|icon-180\.png|js[\\/][\w-]+\.js)$/;
 
 function sendJson(res, status, obj) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });

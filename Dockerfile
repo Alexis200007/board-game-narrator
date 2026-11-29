@@ -3,7 +3,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY index.html connexion.html styles.css manifest.webmanifest icon.svg icon-180.png server.mjs ./
+COPY index.html connexion.html styles.css sw.js manifest.webmanifest icon.svg icon-180.png server.mjs ./
 COPY js ./js
 COPY server ./server
 RUN mkdir -p /data && chown node:node /data

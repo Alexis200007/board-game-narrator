@@ -1703,6 +1703,11 @@ $("btn-precedemment").addEventListener("click", async () => {
   }, "home", t("Précédemment…"));
 });
 
+// Hors connexion : l'app et les cartes déjà lues restent là (sw.js et js/tts.js).
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+window.addEventListener("offline", () => avis(t("Hors connexion : les cartes déjà lues se réécoutent quand même")));
+window.addEventListener("online", () => { avis(t("De retour en ligne")); refreshGame(); });
+
 afficherApercu();
 show("home");
 // Prépare les voix dès l'ouverture, pour que la première photo démarre plus vite.
