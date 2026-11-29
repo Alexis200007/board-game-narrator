@@ -328,4 +328,8 @@ export const EN = {
   "Aucune règle maison pour l'instant.": "No house rules yet.",
   "Règle maison ajoutée": "House rule added",
   "Règle maison de votre groupe": "Your group's house rule",
+  // Plusieurs photos
+  "Aucune photo reçue.": "No photo received.",
+  "Le texte continue ? Ajouter la suite": "Text continues? Add the next part",
+  "Photo {n} : les {n} photos seront lues comme un seul texte": "Photo {n}: the {n} photos will be read as one text",
 };

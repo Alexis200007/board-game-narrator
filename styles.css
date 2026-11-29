@@ -611,6 +611,11 @@ dialog.vocal.sort { animation: vocal-sort .18s ease-in forwards; }
 
 /* Pages du livret sous une réponse */
 .refs { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+/* Plusieurs photos d'un même passage */
+.crop-pile { margin: 10px 0 0; text-align: center; color: var(--on-felt); font: 700 16px var(--ui); }
+.crop-suite { display: block; margin: 10px auto 0; padding: 10px 16px; text-align: center; color: var(--on-felt); font: 700 17px var(--ui); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.crop-suite[hidden] { display: none; }
+
 /* Règle maison : jamais confondue avec le livret */
 .maison { margin-top: 12px; padding: 10px 14px; border: 2px dashed var(--oxblood); border-radius: 8px; background: #fbf6ef; }
 .maison strong { display: block; color: var(--oxblood); font: 700 15px var(--ui); margin-bottom: 2px; }

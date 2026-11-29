@@ -218,13 +218,17 @@ function unlockAudio() {
   audio.src = SILENCE;
   audio.play().then(() => { unlocked = true; }).catch(() => {});
 }
-for (const id of ["photo-input", "photo-input-library", "photo-input-2", "photo-input-3"]) {
+for (const id of ["photo-input", "photo-input-library", "photo-input-2", "photo-input-3", "photo-input-suite"]) {
   $(id).addEventListener("click", unlockAudio);
   $(id).addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    // « Reprendre » garde la destination en cours (carte ou page du livret).
-    if (file) handlePhoto(file, id === "photo-input-3" ? cropTarget : "carte");
+    if (!file) return;
+    // La suite d'un long passage : la photo cadrée attend, la nouvelle s'ajoute après.
+    if (id === "photo-input-suite") suite.push({ img: cropImg, crop: cadreActuel() });
+    // « Reprendre » garde la destination en cours (carte ou page du livret) et les photos déjà prises.
+    else if (id !== "photo-input-3") suite = [];
+    handlePhoto(file, ["photo-input-3", "photo-input-suite"].includes(id) ? cropTarget : "carte");
   });
 }
 
@@ -232,6 +236,15 @@ for (const id of ["photo-input", "photo-input-library", "photo-input-2", "photo-
 let cropImg = null;
 let cropBounds = null; // zone où la photo est affichée, en px dans la scène
 let cropRect = null;
+let suite = []; // photos déjà cadrées d'un long passage, lues avant celle-ci
+const MAX_PHOTOS = 4;
+const cadreActuel = () => (cropBounds ? toNaturalCrop(cropRect, cropBounds, { w: cropImg.naturalWidth, h: cropImg.naturalHeight }) : null);
+function majSuite() {
+  const n = suite.length;
+  $("crop-pile").hidden = !n || cropTarget !== "carte";
+  $("crop-pile").textContent = frenchSpacing(t("Photo {n} : les {n} photos seront lues comme un seul texte", { n: n + 1 }));
+  $("crop-suite").hidden = cropTarget !== "carte" || n + 1 >= MAX_PHOTOS;
+}
 
 async function handlePhoto(file, target = "carte") {
   cropTarget = target;
@@ -246,8 +259,9 @@ async function handlePhoto(file, target = "carte") {
     showError(err.message);
     return;
   }
-  if (cropImg) URL.revokeObjectURL(cropImg.src);
+  if (cropImg && !suite.some((p) => p.img === cropImg)) URL.revokeObjectURL(cropImg.src);
   cropImg = img;
+  majSuite();
   $("crop-img").src = img.src;
   cropBounds = null; // le ResizeObserver place le cadre dès que la scène a sa vraie taille
   show("crop");
@@ -292,12 +306,11 @@ for (const ev of ["pointerup", "pointercancel"]) $("crop-frame").addEventListene
 
 $("btn-crop-ok").addEventListener("click", () => {
   unlockAudio();
-  const crop = cropBounds ? toNaturalCrop(cropRect, cropBounds, { w: cropImg.naturalWidth, h: cropImg.naturalHeight }) : null;
-  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop });
+  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop: cadreActuel(), suite: [...suite] });
 });
 $("btn-crop-all").addEventListener("click", () => {
   unlockAudio();
-  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop: null });
+  (cropTarget === "livret" ? addLivretPhoto : translate)({ img: cropImg, crop: null, suite: [...suite] });
 });
 
 // ---------- Sélection → analyse → narration ----------
@@ -312,10 +325,12 @@ async function translate(job) {
   $("btn-annuler").hidden = false;
   $("loading-text").textContent = t("Lecture de la carte");
   try {
-    const image = await cropAndResize(job.img, job.crop);
+    const photos = [...(job.suite || []), { img: job.img, crop: job.crop }];
+    const images = [];
+    for (const p of photos) images.push(await cropAndResize(p.img, p.crop));
     if (moi !== traduction) return;
     $("loading-text").textContent = t("Traduction en cours");
-    const a = await analyzeImage(image, settings.model, { jeu: currentGame?.id, groupe: currentGroupe()?.id, partie: currentPartie()?.id });
+    const a = await analyzeImage(images.length > 1 ? images : images[0], settings.model, { jeu: currentGame?.id, groupe: currentGroupe()?.id, partie: currentPartie()?.id });
     if (moi !== traduction) { if (currentGame) refreshGame(); return; }
     analysis = a;
   } catch (err) {
@@ -326,6 +341,7 @@ async function translate(job) {
     return;
   }
   $("btn-annuler").hidden = true;
+  suite = [];
   playAnalysis(analysis);
   if (currentGame) refreshGame(); // glossaire et historique mis à jour par le serveur
 }

@@ -126,11 +126,23 @@ export function validateAnalysis(obj) {
   };
 }
 
-/** Envoie la photo (JPEG) au serveur du PC, qui lance `claude -p`. Lève une Error en français. */
-export async function analyzeImage(jpegBlob, model, { jeu = "", groupe = "", partie = "" } = {}) {
+/** JPEG → base64, par morceaux (une grande photo dépasse la limite d'arguments de String.fromCharCode). */
+export async function enBase64(blob) {
+  const octets = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < octets.length; i += 0x8000) s += String.fromCharCode(...octets.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Envoie la photo (JPEG), ou plusieurs photos qui se suivent, au serveur du PC. Lève une Error en français. */
+export async function analyzeImage(photos, model, { jeu = "", groupe = "", partie = "" } = {}) {
+  const liste = Array.isArray(photos) ? photos : [photos];
+  const corps = liste.length > 1
+    ? { body: JSON.stringify({ images: await Promise.all(liste.map(enBase64)) }), headers: { ...enTeteLangue, "Content-Type": "application/json" } }
+    : { body: liste[0], headers: enTeteLangue };
   let res;
   try {
-    res = await fetch(`api/analyser?modele=${encodeURIComponent(model)}&jeu=${encodeURIComponent(jeu)}&groupe=${encodeURIComponent(groupe)}&partie=${encodeURIComponent(partie)}`, { method: "POST", body: jpegBlob, headers: enTeteLangue });
+    res = await fetch(`api/analyser?modele=${encodeURIComponent(model)}&jeu=${encodeURIComponent(jeu)}&groupe=${encodeURIComponent(groupe)}&partie=${encodeURIComponent(partie)}`, { method: "POST", ...corps });
   } catch {
     throw new Error(t("Impossible de joindre le serveur. Vérifie ta connexion (et Tailscale, si tu l'utilises)."));
   }

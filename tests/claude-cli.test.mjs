@@ -122,3 +122,10 @@ test("réponse en direct : option et lecture des morceaux de texte", () => {
   assert.equal(textDeltaOf(line({ type: "result", result: "x" })), null);
   assert.equal(textDeltaOf("pas du json"), null);
 });
+
+test("plusieurs photos : toutes jointes, avec la consigne d'un seul texte", () => {
+  const msg = JSON.parse(buildStdinMessage(["QUJD", "REVG"], "fr")).message.content;
+  assert.deepEqual(msg.filter((b) => b.type === "image").map((b) => b.source.data), ["QUJD", "REVG"]);
+  assert.match(msg.at(-1).text, /2 photos se suivent/);
+  assert.match(JSON.parse(buildStdinMessage(["QUJD", "REVG"], "en")).message.content.at(-1).text, /2 photos follow/);
+});

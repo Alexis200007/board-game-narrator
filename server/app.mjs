@@ -162,11 +162,20 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
 
   async function analyser(req, res, url) {
     const body = await readBody(req, maxBytes);
+    // Une photo (JPEG), ou plusieurs qui se suivent : { images: [base64, …] }.
+    let images = body.toString("base64");
+    if ((req.headers["content-type"] || "").includes("json")) {
+      let p = null;
+      try { p = JSON.parse(body.toString("utf8")); } catch { /* vide plus bas */ }
+      const liste = (Array.isArray(p?.images) ? p.images : []).filter((x) => typeof x === "string" && x.length > 100).slice(0, 4);
+      if (!liste.length) return sendJson(res, 400, { ok: false, erreur: "Aucune photo reçue." });
+      images = liste.length === 1 ? liste[0] : liste;
+    }
     const model = url.searchParams.get("modele") || "claude-opus-5";
     const langue = langueDe(req);
     const jeuId = url.searchParams.get("jeu");
     const jeu = jeuId && store ? await store.getGame(jeuId) : null;
-    const r = await enqueue(() => runClaude(body.toString("base64"), model, jeu ? glossaireDe(jeu, langue) : {}, { langue, onCout: compte("carte") }));
+    const r = await enqueue(() => runClaude(images, model, jeu ? glossaireDe(jeu, langue) : {}, { langue, onCout: compte("carte") }));
     if (!r.ok) return sendJson(res, 502, { ok: false, erreur: r.erreur });
     if (jeu) {
       await store.update(jeu.id, (g) => {

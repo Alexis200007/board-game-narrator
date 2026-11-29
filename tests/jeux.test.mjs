@@ -478,3 +478,19 @@ test("FAQ, extensions et règles maison : choisies par groupe, toujours étiquet
     assert.deepEqual((await store.getGame(jeu.id)).groupes[0].reglesMaison, []);
   });
 });
+
+test("analyse : plusieurs photos d'un même passage envoyées ensemble, dans l'ordre", async () => {
+  const recus = [];
+  const runClaude = async (images) => { recus.push(images); return { ok: true, data: carte("Suite du texte.") }; };
+  await withApp({ runClaude }, async ({ api }) => {
+    const photo = (c) => c.repeat(200);
+    const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await api("/api/analyser", json({ images: [photo("A"), photo("B"), photo("C"), photo("D"), photo("E")] }))).status, 200);
+    assert.deepEqual(recus.at(-1), [photo("A"), photo("B"), photo("C"), photo("D")]); // 4 au plus
+    await api("/api/analyser", json({ images: [photo("A")] }));
+    assert.equal(recus.at(-1), photo("A"));
+    assert.equal((await api("/api/analyser", json({ images: [] }))).status, 400);
+    await api("/api/analyser", { method: "POST", body: "img" });
+    assert.equal(recus.at(-1), Buffer.from("img").toString("base64"));
+  });
+});

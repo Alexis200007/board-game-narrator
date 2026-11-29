@@ -60,10 +60,12 @@ export function buildUserMessage(content) {
   return JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n";
 }
 
-export function buildStdinMessage(base64, langue = "fr") {
+/** images : une photo JPEG en base64, ou plusieurs qui se suivent (un long passage, jusqu'à 4). */
+export function buildStdinMessage(images, langue = "fr") {
+  const liste = Array.isArray(images) ? images : [images];
   return buildUserMessage([
-    { type: "image", source: { type: "base64", media_type: "image/jpeg", data: base64 } },
-    { type: "text", text: LABELS[langue].photo },
+    ...liste.map((data) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data } })),
+    { type: "text", text: liste.length > 1 ? LABELS[langue].photos(liste.length) : LABELS[langue].photo },
   ]);
 }
 
