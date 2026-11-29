@@ -346,4 +346,9 @@ export const DE = {
   "Reprendre la photo": "Neu aufnehmen",
   "Nouvelle discussion": "Neues Gespräch",
   "Nouvelle discussion : l'aide repart de zéro": "Neues Gespräch: Die Hilfe fängt von vorn an",
+  "Affichage": "Anzeige",
+  "Grand texte": "Große Schrift",
+  "Cartes, réponses et fiches en plus gros": "Karten, Antworten und Übersichten in größerer Schrift",
+  "Contraste renforcé": "Stärkerer Kontrast",
+  "Textes plus foncés sur le papier, plus clairs sur le feutre": "Dunklerer Text auf Papier, hellerer auf dem grünen Hintergrund",
 };

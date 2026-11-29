@@ -362,4 +362,9 @@ export const EN = {
   // Nouvelle discussion
   "Nouvelle discussion": "New conversation",
   "Nouvelle discussion : l'aide repart de zéro": "New conversation: the helper starts fresh",
+  "Affichage": "Display",
+  "Grand texte": "Large text",
+  "Cartes, réponses et fiches en plus gros": "Cards, answers and reference sheets in larger type",
+  "Contraste renforcé": "Stronger contrast",
+  "Textes plus foncés sur le papier, plus clairs sur le feutre": "Darker text on paper, lighter text on the green",
 };

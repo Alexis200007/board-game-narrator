@@ -346,4 +346,9 @@ export const ES = {
   "Reprendre la photo": "Repetir",
   "Nouvelle discussion": "Nueva conversación",
   "Nouvelle discussion : l'aide repart de zéro": "Nueva conversación: la ayuda empieza de cero",
+  "Affichage": "Pantalla",
+  "Grand texte": "Texto grande",
+  "Cartes, réponses et fiches en plus gros": "Cartas, respuestas y fichas en letra más grande",
+  "Contraste renforcé": "Más contraste",
+  "Textes plus foncés sur le papier, plus clairs sur le feutre": "Texto más oscuro sobre el papel y más claro sobre el fondo verde",
 };

@@ -21,6 +21,12 @@ const CASTER_KEY = "narrateur-jeux:personnages";
 
 traduirePage();
 let settings = loadSettings();
+/** Grand texte et contraste renforcé : des classes sur la page, réglées sur chaque téléphone. */
+function appliquerAffichage() {
+  document.documentElement.classList.toggle("texte-grand", Boolean(settings.grandTexte));
+  document.documentElement.classList.toggle("contraste", Boolean(settings.contraste));
+}
+appliquerAffichage();
 if (settings.langue !== langue) { settings.langue = langue; saveSettings(settings); }
 // Distribution française par défaut (voir js/voices.js) ; les choix des réglages la remplacent rôle par rôle.
 if (!settings.voices.narrateur) { settings.voices = defaultRoles(langue); saveSettings(settings); }
@@ -591,6 +597,8 @@ function openSettings() {
   $("set-model").value = settings.model;
   $("set-rate").value = settings.rate;
   $("set-ambiance").checked = settings.ambiance;
+  $("set-grand").checked = Boolean(settings.grandTexte);
+  $("set-contraste").checked = Boolean(settings.contraste);
   $("rate-out").textContent = fmtVitesse(Number(settings.rate));
   fillVoiceSelects();
   show("reglages");
@@ -620,6 +628,8 @@ $("set-ambiance").addEventListener("change", (e) => {
   if (!settings.ambiance) ambiance.fadeOut();
   enregistrer();
 });
+$("set-grand").addEventListener("change", (e) => { settings.grandTexte = e.target.checked; appliquerAffichage(); enregistrer(); });
+$("set-contraste").addEventListener("change", (e) => { settings.contraste = e.target.checked; appliquerAffichage(); enregistrer(); });
 $("set-langue").addEventListener("change", (e) => {
   // Chaque langue garde ses voix ; la page repart dans la nouvelle langue.
   const voixPar = { ...(settings.voixPar || {}), [langue]: settings.voices };

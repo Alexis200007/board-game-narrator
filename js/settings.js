@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   rate: 1,
   voices: {},
   ambiance: true,
+  grandTexte: false,
+  contraste: false,
   jeuActif: "",
   groupes: {}, // jeu → groupe actif sur ce téléphone
 });

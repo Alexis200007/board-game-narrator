@@ -19,6 +19,16 @@
   color-scheme: dark;
 }
 
+/* Contraste renforcé : encre plus noire, papier plus clair, textes secondaires lisibles */
+:root.contraste {
+  --paper: #fbf8f1; --ink: #000; --ink-soft: #2e2b26; --on-felt: #fff; --on-felt-soft: #e3eee9;
+  --felt: #10261f; --felt-deep: #0a1a15; --rulebook: #173f66; --oxblood: #6e1822;
+}
+:root.contraste .hint, :root.contraste .meta, :root.contraste small { color: var(--ink-soft); }
+/* Grand texte : le contenu grossit, les barres fixes restent à leur place */
+:root.texte-grand main > section:not(#view-crop), :root.texte-grand main > .error { zoom: 1.2; }
+:root.texte-grand .chat-form textarea { font-size: 20px; }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body {
