@@ -108,11 +108,11 @@ function saveCaster() {
 // ---------- Vues ----------
 const TABS = ["home", "regles", "historique", "jeu"];
 let resultReturn = "home"; // écran où « Retour » ramène depuis une carte lue
-const VUES = ["home", "crop", "loading", "result", "jeu", "historique", "regles", "reglages", "aide"];
-const PROFONDEUR = { crop: 1, loading: 2, result: 3, reglages: 4, aide: 1 }; // au-dessus des onglets
+const VUES = ["home", "crop", "loading", "result", "jeu", "historique", "regles", "reglages", "aide", "apprendre"];
+const PROFONDEUR = { crop: 1, loading: 2, result: 3, reglages: 4, aide: 1, apprendre: 2 }; // au-dessus des onglets
 const defilement = {}; // position gardée pour chaque onglet
 let vueActuelle = null;
-const TITRES = { crop: t("Cadre le texte"), loading: "", result: t("Lecture"), reglages: t("Réglages"), aide: t("Mon tour") };
+const TITRES = { crop: t("Cadre le texte"), loading: "", result: t("Lecture"), reglages: t("Réglages"), aide: t("Mon tour"), apprendre: t("Apprendre le jeu") };
 let titreLecture = t("Lecture");
 function sensVers(view) {
   const a = PROFONDEUR[vueActuelle] || 0, b = PROFONDEUR[view] || 0;
@@ -122,6 +122,7 @@ function sensVers(view) {
 function show(view) {
   const change = vueActuelle !== view;
   if (change && vueActuelle === "aide") arreterAide();
+  if (change && vueActuelle === "apprendre") arreterLecon();
   if (change && TABS.includes(vueActuelle)) defilement[vueActuelle] = window.scrollY;
   ecran.garder("attente", view === "loading");
   const sens = vueActuelle ? sensVers(view) : 0;
@@ -157,7 +158,7 @@ function majEntete(view) {
   $("btn-settings").hidden = ["crop", "loading", "reglages"].includes(view);
   $("btn-nouvelle-discussion").hidden = view !== "regles" || !discussionVisible().length;
 }
-const RETOURS = { reglages: () => closeSettings(), aide: () => retourAide(), result: () => retourLecture(), crop: () => { hideError(); if (cropTarget === "livret" && currentGame) return ouvrirJeu(); if (cropTarget === "question" && currentGame) return openRegles(); show("home"); } };
+const RETOURS = { reglages: () => closeSettings(), aide: () => retourAide(), apprendre: () => ouvrirAide(), result: () => retourLecture(), crop: () => { hideError(); if (cropTarget === "livret" && currentGame) return ouvrirJeu(); if (cropTarget === "question" && currentGame) return openRegles(); show("home"); } };
 $("btn-retour").addEventListener("click", () => RETOURS[vueActuelle]?.());
 
 // Question dans l'app : rend true ou le texte saisi, null si on annule.
@@ -999,6 +1000,7 @@ function renderJeu() {
   renderCibles(g);
   renderExtensions(g, groupeActif);
   renderMaison(g, groupeActif);
+  $("jeu-surprise").checked = aSurprises(g);
 
   const termes = Object.entries(g.glossaire).sort(([a], [b]) => a.localeCompare(b));
   $("jeu-glossaire").replaceChildren(...(termes.length ? termes.map(([en, fr]) => {
@@ -1016,23 +1018,36 @@ function renderJeu() {
 let cibleLivret = "";
 function renderCibles(g) {
   const choix = [["", t("Le jeu de base")], ["faq", t("FAQ et errata officiels")],
-    ...(g.extensions || []).map((e) => [`ext:${e.id}`, t("Extension : {nom}", { nom: e.nom })]), ["nouvelle", t("Nouvelle extension…")]];
+    ...(g.extensions || []).map((e) => [`ext:${e.id}`, e.secret ? t("Contenu secret : {nom}", { nom: e.nom }) : t("Extension : {nom}", { nom: e.nom })]),
+    ["nouvelle", t("Nouvelle extension…")], ["secret", t("Nouveau contenu secret (enveloppe, boîte…)…")]];
   if (!choix.some(([v]) => v === cibleLivret)) cibleLivret = "";
   $("livret-cible").replaceChildren(...choix.map(([value, textContent]) => Object.assign(document.createElement("option"), { value, textContent })));
   $("livret-cible").value = cibleLivret;
 }
 $("livret-cible").addEventListener("change", async (e) => {
-  if (e.target.value !== "nouvelle") { cibleLivret = e.target.value; return; }
+  const choix = e.target.value;
+  if (choix !== "nouvelle" && choix !== "secret") { cibleLivret = choix; return; }
   e.target.value = cibleLivret;
-  const nom = await demander({ titre: t("Nom de l'extension"), texte: t("Ses pages ne serviront qu'aux groupes qui l'utilisent."), oui: t("Créer"), champ: "" });
+  const secret = choix === "secret";
+  const nom = await demander(secret
+    ? { titre: t("Nom du contenu secret"), texte: t("Ex. Enveloppe A. Ses pages restent fermées jusqu'à ce que le groupe l'ouvre dans « Le jeu »."), oui: t("Créer"), champ: "" }
+    : { titre: t("Nom de l'extension"), texte: t("Ses pages ne serviront qu'aux groupes qui l'utilisent."), oui: t("Créer"), champ: "" });
   if (!nom) return;
   try {
-    const ext = await jeuxApi.creerExtension(currentGame.id, nom, currentGroupe().id);
+    const ext = await jeuxApi.creerExtension(currentGame.id, nom, currentGroupe().id, secret);
     cibleLivret = `ext:${ext.id}`;
     await refreshGame();
     renderCibles(currentGame);
     avis(t("Extension « {nom} » créée : ajoute ses pages", { nom: ext.nom }));
   } catch (err) { showError(err.message, false); }
+});
+
+$("jeu-surprise").addEventListener("change", async (e) => {
+  try {
+    await jeuxApi.reglagesJeu(currentGame.id, { sansSurprise: e.target.checked });
+    await refreshGame();
+    avis(e.target.checked ? t("Aucune surprise ne sera gâchée") : t("Surprises : réponses complètes"));
+  } catch (err) { e.target.checked = !e.target.checked; showError(err.message, false); }
 });
 
 /** Extensions du jeu, activées ou non pour le groupe actif. */
@@ -1044,8 +1059,9 @@ function renderExtensions(g, groupe) {
     const li = document.createElement("li");
     const label = Object.assign(document.createElement("label"), { className: "grow bascule" });
     const n = new Set(g.livret.filter((p) => p.extension === e.id).map((p) => p.source || p.id)).size;
-    const nom = Object.assign(document.createElement("span"), { className: "grow", textContent: e.nom });
-    nom.append(Object.assign(document.createElement("span"), { className: "meta", textContent: n ? t(n > 1 ? "{n} documents" : "1 document", { n }) : t("Aucune page encore") }));
+    const nom = Object.assign(document.createElement("span"), { className: "grow" });
+    if (e.secret) nom.append(Object.assign(document.createElement("span"), { className: "tag-livret", textContent: t("Secret") }));
+    nom.append(e.nom, Object.assign(document.createElement("span"), { className: "meta", textContent: `${n ? t(n > 1 ? "{n} documents" : "1 document", { n }) : t("Aucune page encore")}${e.secret ? ` · ${(groupe.extensions || []).includes(e.id) ? t("ouvert par ce groupe") : t("fermé : à ouvrir quand le jeu le dit")}` : ""}` }));
     const caseExt = Object.assign(document.createElement("input"), { type: "checkbox", checked: (groupe.extensions || []).includes(e.id) });
     caseExt.setAttribute("role", "switch");
     caseExt.addEventListener("change", async () => {
@@ -1376,6 +1392,109 @@ $("btn-aide-preparer").addEventListener("click", async () => {
   } catch (err) {
     if (currentGame?.id === id && vueActuelle === "aide") renderAide("erreur", err.message);
   }
+});
+
+// Apprendre le jeu : mise en place pas à pas, avec les pages, et une leçon parlée.
+let apprendreTour = 0, leconLue = 0;
+const CLE_ETAPES = () => `narrateur-jeux:mise-en-place:${currentGame.id}`;
+function etapesFaites() { try { return new Set(JSON.parse(localStorage.getItem(CLE_ETAPES()) || "[]")); } catch { return new Set(); } }
+function arreterLecon() {
+  leconLue++;
+  lecteurAide.couper();
+  ecran.garder("aide", false);
+  $("apprendre-ecouter").textContent = t("Tout écouter");
+  for (const x of $("apprendre-lecon").querySelectorAll(".lu")) x.classList.remove("lu");
+}
+function ouvrirApprendre() {
+  hideError();
+  arreterAide();
+  renderApprendre();
+  show("apprendre");
+  suivreApprendre();
+}
+$("btn-apprendre").addEventListener("click", () => { if (currentGame) ouvrirApprendre(); });
+function renderApprendre(etat = "", erreur = null) {
+  const a = currentGame.apprendreVue || null;
+  const enCours = etat === "en cours";
+  $("apprendre-etat").textContent = frenchSpacing(
+    enCours ? t("Je lis le livret pour préparer la mise en place et la leçon. Ça prend une minute ou deux.")
+    : erreur ? tErreur(erreur)
+    : !currentGame.livret.length ? t("Ajoute d'abord le livret de règles dans « Le jeu ».")
+    : !a ? t("La mise en place pas à pas, avec les pages du livret, et une leçon à écouter avant la première partie.")
+    : a.perime ? t("Le livret a changé depuis : tu peux refaire la leçon.") : "");
+  const b = $("btn-apprendre-preparer");
+  b.hidden = enCours || (a && !a.perime && !erreur);
+  b.textContent = !currentGame.livret.length ? t("Ajouter le livret") : erreur ? t("Réessayer") : a ? t("Refaire la leçon") : t("Préparer la leçon");
+  $("apprendre-contenu").hidden = !a;
+  if (!a) return;
+  const cle = JSON.stringify([currentGame.id, a.date]);
+  if ($("apprendre-contenu").dataset.cle === cle) return;
+  $("apprendre-contenu").dataset.cle = cle;
+  $("apprendre-lecon").replaceChildren(...a.lecon.flatMap((p) => [
+    Object.assign(document.createElement("h4"), { textContent: frenchSpacing(p.titre) }),
+    Object.assign(document.createElement("p"), { textContent: frenchSpacing(p.texte) }),
+  ]));
+  const faites = etapesFaites();
+  $("apprendre-etapes").replaceChildren(...a.miseEnPlace.map((e, i) => {
+    const li = Object.assign(document.createElement("li"), { className: faites.has(i) ? "fait" : "" });
+    const label = document.createElement("label");
+    const c = Object.assign(document.createElement("input"), { type: "checkbox", checked: faites.has(i) });
+    c.addEventListener("change", () => {
+      const f = etapesFaites();
+      if (c.checked) f.add(i); else f.delete(i);
+      li.classList.toggle("fait", c.checked);
+      try { localStorage.setItem(CLE_ETAPES(), JSON.stringify([...f])); } catch { /* stockage bloqué */ }
+    });
+    label.append(c, Object.assign(document.createElement("span"), { textContent: frenchSpacing(e.texte) }));
+    li.append(label);
+    if (e.refs?.length) li.append(blocPages(e.refs, { ajouter: null }));
+    return li;
+  }));
+}
+async function suivreApprendre() {
+  const id = currentGame.id, moi = ++apprendreTour;
+  for (;;) {
+    let r = null;
+    try { r = await jeuxApi.apprendre(id); } catch { /* on réessaie */ }
+    if (moi !== apprendreTour || currentGame?.id !== id || vueActuelle !== "apprendre") return;
+    if (r) { currentGame.apprendreVue = r.apprendre; renderApprendre(r.etat, r.etat === "erreur" ? r.erreur : null); }
+    if (r && r.etat !== "en cours") return;
+    await new Promise((ok) => setTimeout(ok, 2500));
+  }
+}
+$("btn-apprendre-preparer").addEventListener("click", async () => {
+  if (!currentGame.livret.length) return ouvrirJeu();
+  const id = currentGame.id;
+  apprendreTour++;
+  renderApprendre("en cours");
+  try {
+    await jeuxApi.preparerApprendre(id, settings.model);
+    if (currentGame?.id === id && vueActuelle === "apprendre") suivreApprendre();
+  } catch (err) {
+    if (currentGame?.id === id && vueActuelle === "apprendre") renderApprendre("erreur", err.message);
+  }
+});
+$("apprendre-ecouter").addEventListener("click", async () => {
+  const a = currentGame?.apprendreVue;
+  if (!a) return;
+  if ($("apprendre-ecouter").textContent === t("Arrêter")) return arreterLecon();
+  arreterLecon();
+  unlockAudio();
+  player.stop();
+  const moi = leconLue;
+  $("apprendre-ecouter").textContent = t("Arrêter");
+  ecran.garder("aide", true);
+  const titres = $("apprendre-lecon").querySelectorAll("h4");
+  for (const [i, p] of a.lecon.entries()) {
+    if (moi !== leconLue) return;
+    titres[i]?.classList.add("lu");
+    titres[i]?.scrollIntoView({ behavior: "smooth", block: "center" });
+    lecteurAide.dire(`${p.titre}.\n${p.texte}`);
+    const err = await lecteurAide.attendre();
+    titres[i]?.classList.remove("lu");
+    if (err) { if (moi === leconLue) showError(err.message, false); break; }
+  }
+  if (moi === leconLue) arreterLecon();
 });
 
 // Historique : toutes les parties, la plus récente d'abord

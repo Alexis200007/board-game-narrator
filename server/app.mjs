@@ -7,7 +7,8 @@ import { errorMessageFor } from "../js/tts.js";
 import { AMBIANCES } from "../js/claude.js";
 import { newPartie, newGroupe } from "./store.mjs";
 import { audioKey } from "./audio-cache.mjs";
-import { journalSystem, JOURNAL_SCHEMA, nettoyerJournal } from "./prompts.mjs";
+import { aSurprisesJeu } from "./prompts.mjs";
+import { journalSystem, JOURNAL_SCHEMA, nettoyerJournal, apprendreSystem, APPRENDRE_SCHEMA, nettoyerApprendre } from "./prompts.mjs";
 import { RULES_EXTRACT_SYSTEM, rulesQuestionSystem, summarySystem, directSystem, livretPourQuestion, texteQuestion, termesPourTranscription, aideSystem, AIDE_SCHEMA, versionLivret, nettoyerAide } from "./prompts.mjs";
 import { LABELS } from "./prompts-en.mjs";
 import { MODELE_VOIX, MODELE_RAPIDE } from "./eleven.mjs";
@@ -74,7 +75,7 @@ const listeGlossaire = (g, langue) => Object.entries(glossaireDe(g, langue)).map
 function gameView(g, images = new Set(), langue = "fr") {
   const a = g[champ("aide", langue)];
   const aide = a ? { sections: a.sections, date: a.date, perime: a.version !== versionLivret(g.livret) } : null;
-  const { termes, ...reste } = sansLangues(g, ["aide", "glossaire", "termes"]);
+  const { termes, apprendre, ...reste } = sansLangues(g, ["aide", "glossaire", "termes", "apprendre"]);
   const base = reste;
   const groupes = g.groupes.map((gr) => ({
     ...sansLangues(gr, ["personnages", "journal"]),
@@ -125,6 +126,29 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     } catch (err) {
       suivi.etat = "erreur";
       suivi.erreur = err.message || "L'aide-mémoire n'a pas pu être préparé.";
+    }
+  }
+
+  const apprentissages = new Map(); // « Apprendre le jeu » en préparation : jeu + langue → { etat, erreur }
+  /** Mise en place et leçon, en arrière-plan comme l'aide-mémoire. */
+  async function preparerApprendre(jeu, suivi, model, langue) {
+    try {
+      const L = LABELS[langue];
+      const r = await runTask({
+        onCout: compte("aide"),
+        content: [{ type: "text", text: `${L.jeu} : ${jeu.nom}\n\n${L.livret} :\n${livretPourQuestion(jeu.livret, langue, { actives: [], extensions: jeu.extensions })}\n\n${L.glossaire} :\n${listeGlossaire(jeu, langue)}\n\n${L.apprendre}` }],
+        system: apprendreSystem(langue), schema: APPRENDRE_SCHEMA, expect: "json", model, effort: "medium", timeoutMs: 420_000,
+      });
+      if (!r.ok) throw new Error(r.erreur);
+      const contenu = nettoyerApprendre(r.data);
+      if (!contenu) throw new Error("La leçon reçue est vide. Réessaie.");
+      // Chaque étape garde la page citée, vérifiée comme dans les réponses.
+      const miseEnPlace = contenu.miseEnPlace.map((e) => ({ texte: e.texte, refs: e.source ? lireReponse(`[[${e.source}]]`, jeu.livret).extra.refs || [] : [] }));
+      await store.update(jeu.id, (j) => { j[champ("apprendre", langue)] = { miseEnPlace, lecon: contenu.lecon, date: new Date().toISOString(), version: versionLivret(jeu.livret) }; return j; });
+      suivi.etat = "fini";
+    } catch (err) {
+      suivi.etat = "erreur";
+      suivi.erreur = err.message || "La leçon n'a pas pu être préparée.";
     }
   }
 
@@ -326,14 +350,23 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const p = await readJson(req);
       const nom = String(p.nom || "").trim().slice(0, 60);
       if (!nom) return sendJson(res, 400, { erreur: "Donne un nom à l'extension." });
-      const extension = { id: randomUUID().slice(0, 8), nom };
+      // secret : contenu scellé (enveloppe, boîte) ; fermé tant que le groupe ne l'a pas ouvert.
+      const extension = { id: randomUUID().slice(0, 8), nom, ...(p.secret === true ? { secret: true } : {}) };
       await store.update(id, (j) => {
         (j.extensions ||= []).push(extension);
-        const g = findGroupe(j, p.groupe); // utilisée tout de suite par le groupe qui l'ajoute
-        g.extensions = [...(g.extensions || []), extension.id];
+        const g = findGroupe(j, p.groupe); // une extension sert tout de suite au groupe qui l'ajoute
+        if (!extension.secret) g.extensions = [...(g.extensions || []), extension.id];
         return j;
       });
       return sendJson(res, 200, extension);
+    }
+
+    // Réglages du jeu : campagne à surprises.
+    if (sub === "reglages" && req.method === "PUT") {
+      const p = await readJson(req);
+      if (typeof p.sansSurprise !== "boolean") return sendJson(res, 400, { erreur: "Réglage inconnu." });
+      await store.update(id, (j) => { j.sansSurprise = p.sansSurprise; return j; });
+      return sendJson(res, 200, { sansSurprise: p.sansSurprise });
     }
 
     // Règles maison d'un groupe : toujours montrées comme telles dans les réponses.
@@ -406,6 +439,23 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         const suivi = { etat: "en cours", erreur: null };
         aides.set(`${id} ${langue}`, suivi);
         preparerAide(jeu, suivi, p.modele || "claude-opus-5", langue);
+      }
+      return sendJson(res, 202, { etat: "en cours" });
+    }
+
+    if (sub === "apprendre" && req.method === "GET") {
+      const suivi = apprentissages.get(`${id} ${langue}`);
+      const a = jeu[champ("apprendre", langue)];
+      return sendJson(res, 200, { etat: suivi?.etat || "repos", erreur: suivi?.erreur || null, apprendre: a ? { miseEnPlace: a.miseEnPlace, lecon: a.lecon, date: a.date, perime: a.version !== versionLivret(jeu.livret) } : null });
+    }
+    if (sub === "apprendre" && req.method === "POST") {
+      const p = await readJson(req);
+      if (!jeu.livret.length) return sendJson(res, 409, { erreur: "Ajoute d'abord le livret de règles dans « Le jeu »." });
+      if ([...travaux.values()].some((t) => t.jeu === id && t.etat === "en cours")) return sendJson(res, 409, { erreur: "Le livret est encore en lecture. Réessaie quand il est fini." });
+      if (apprentissages.get(`${id} ${langue}`)?.etat !== "en cours") {
+        const suivi = { etat: "en cours", erreur: null };
+        apprentissages.set(`${id} ${langue}`, suivi);
+        preparerApprendre(jeu, suivi, p.modele || "claude-opus-5", langue);
       }
       return sendJson(res, 202, { etat: "en cours" });
     }
@@ -586,7 +636,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const r = await enqueue(() => runTask({
         prefixe, onCout: compte("question"),
         content: [{ type: "text", text: texte }, ...(photo ? [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: photo } }] : [])],
-        system: rulesQuestionSystem({ vocal: p.vocal === true, langue }), model: p.modele || "claude-opus-5", effort: p.vocal === true ? "low" : "medium",
+        system: rulesQuestionSystem({ vocal: p.vocal === true, langue, surprises: aSurprisesJeu(jeu) }), model: p.modele || "claude-opus-5", effort: p.vocal === true ? "low" : "medium",
         onText: flux ? createFiltreReferences((morceau) => envoyer({ morceau })) : null,
       }));
       if (!r.ok) {
@@ -612,7 +662,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const garde = jeu[champ("termes", langue)]?.[en];
       if (garde && garde.version === version) return sendJson(res, 200, { texte: garde.texte, ...(garde.refs?.length ? { refs: garde.refs } : {}) });
       const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), question: L.terme(fr || en, en), langue, actives: [] });
-      const r = await enqueue(() => runTask({ prefixe, onCout: compte("question"), content: [{ type: "text", text: texte }], system: rulesQuestionSystem({ langue }), model: p.modele || "claude-sonnet-5", effort: "low" }));
+      const r = await enqueue(() => runTask({ prefixe, onCout: compte("question"), content: [{ type: "text", text: texte }], system: rulesQuestionSystem({ langue, surprises: aSurprisesJeu(jeu) }), model: p.modele || "claude-sonnet-5", effort: "low" }));
       if (!r.ok) return sendJson(res, 502, { erreur: r.erreur });
       const { texte: explication, extra } = lireReponse(r.text, jeu.livret);
       await store.update(id, (j) => { (j[champ("termes", langue)] ||= {})[en] = { texte: explication, refs: extra.refs || [], version }; return j; });

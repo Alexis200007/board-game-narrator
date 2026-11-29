@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const base = (jeu, ref) => `api/jeux/${jeu}/livret/${ref.source}/page/${ref.page}`;
 const libelle = (ref) => (ref.photo ? ref.titre : t("Livret, p. {n}", { n: ref.page }));
 /** Campagnes « Legacy » : une page peut dévoiler une règle pas encore débloquée. */
-export const aSurprises = (jeu) => /legacy|pand[eé]mi/i.test([jeu.nom, ...jeu.livret.map((p) => p.titre)].join(" "));
+export const aSurprises = (jeu) => jeu.sansSurprise ?? /legacy|pand[eé]mi/i.test([jeu.nom, ...jeu.livret.map((p) => p.titre)].join(" "));
 
 function poserCadres(feuille, boites) {
   for (const [x, y, l, h] of boites) {

@@ -119,9 +119,16 @@
           <label class="btn btn-ink"><input id="livret-pdf" type="file" accept="application/pdf" hidden>Ajouter un PDF</label>
         </div>
       </article>
+      <article class="sheet panel">
+        <h3>Campagne</h3>
+        <label class="ligne-bascule bascule">
+          <span class="grow">Pas de surprise gâchée<small class="meta">Les réponses ne dévoilent rien de ce que vous n'avez pas encore découvert, et les pages citées restent floues jusqu'à ce qu'on les touche.</small></span>
+          <input id="jeu-surprise" type="checkbox" role="switch">
+        </label>
+      </article>
       <article id="jeu-extensions-bloc" class="sheet panel" hidden>
         <h3 id="extensions-titre">Extensions</h3>
-        <p class="hint">Active celles que ce groupe utilise : les réponses ne tiennent compte que de celles-là.</p>
+        <p class="hint">Active celles que ce groupe utilise : les réponses ne tiennent compte que de celles-là. Un contenu secret reste fermé jusqu'à ce que le groupe l'ouvre.</p>
         <ol id="jeu-extensions" class="plain-list"></ol>
       </article>
       <article class="sheet panel">
@@ -197,10 +204,28 @@
     </section>
 
     <section id="view-aide" hidden>
+      <button id="btn-apprendre" class="apprendre-lien">Nouveau dans ce jeu ? <strong>Apprendre le jeu</strong></button>
       <p id="aide-etat" class="aide-etat" role="status"></p>
       <button id="btn-aide-preparer" class="btn btn-primary aide-action" hidden></button>
       <div id="aide-sections"></div>
       <p id="aide-pied" class="pied" hidden>Préparé à partir du livret. En cas de doute, demande dans Règles ou vérifie le livret.</p>
+    </section>
+
+    <section id="view-apprendre" hidden>
+      <p id="apprendre-etat" class="aide-etat" role="status"></p>
+      <button id="btn-apprendre-preparer" class="btn btn-primary aide-action" hidden></button>
+      <div id="apprendre-contenu" hidden>
+        <article class="sheet panel aide-fiche">
+          <div class="aide-tete"><h3>La leçon</h3><button type="button" id="apprendre-ecouter" class="small-btn">Tout écouter</button></div>
+          <div id="apprendre-lecon" class="lecon"></div>
+          <p class="hint">Une question ? Pose-la dans Règles.</p>
+        </article>
+        <article class="sheet panel aide-fiche">
+          <h3>Mise en place</h3>
+          <p class="hint">Coche chaque étape une fois faite.</p>
+          <ol id="apprendre-etapes" class="etapes"></ol>
+        </article>
+      </div>
     </section>
 
     <section id="view-historique" hidden>

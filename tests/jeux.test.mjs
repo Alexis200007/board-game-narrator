@@ -603,3 +603,56 @@ test("terme touché : règle tirée du livret, gardée jusqu'au prochain changem
     assert.equal((await post(`/api/jeux/${jeu.id}/terme`, { en: " " })).status, 400);
   });
 });
+
+test("apprendre le jeu : mise en place avec pages vérifiées, leçon, par langue", async () => {
+  const calls = [];
+  const runTask = async (opts) => {
+    calls.push(opts);
+    if (opts.system.includes("Recopie")) return { ok: true, text: "=== p. 3 ===\nPlace the board in the middle of the table." };
+    return { ok: true, data: { miseEnPlace: [{ texte: "Pose le plateau au centre.", source: "L1 p. 3 | Place the board in the middle" }, { texte: "Mélange les cartes.", source: "L9 p. 99 | rien" }, { texte: " ", source: "" }], lecon: [{ titre: "Le but", texte: "Gagner." }] } };
+  };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    assert.equal((await post(`/api/jeux/${jeu.id}/apprendre`, {})).status, 409); // pas de livret
+    await api(`/api/jeux/${jeu.id}/livret?titre=Base`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "img" });
+    assert.equal((await post(`/api/jeux/${jeu.id}/apprendre`, {})).status, 202);
+    let r;
+    for (let i = 0; i < 50; i++) { r = (await api(`/api/jeux/${jeu.id}/apprendre`)).body; if (r.etat !== "en cours") break; await new Promise((ok) => setTimeout(ok, 10)); }
+    assert.equal(r.etat, "fini");
+    assert.equal(r.apprendre.miseEnPlace.length, 2);
+    assert.equal(r.apprendre.miseEnPlace[0].refs.length, 1); // page qui existe
+    assert.deepEqual(r.apprendre.miseEnPlace[1].refs, []); // page inventée : ignorée
+    assert.deepEqual(r.apprendre.lecon, [{ titre: "Le but", texte: "Gagner." }]);
+    assert.equal(r.apprendre.perime, false);
+    assert.equal((await api(`/api/jeux/${jeu.id}`)).body.apprendre, undefined);
+    assert.equal((await api(`/api/jeux/${jeu.id}/apprendre`, { headers: { "X-Langue": "en" } })).body.apprendre, null);
+  });
+});
+
+test("pas de surprise gâchée : consigne ajoutée, contenu secret fermé jusqu'à son ouverture", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, text: opts.system.includes("Recopie") ? "SECRET RULE" : "Réponse." }; };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    await post(`/api/jeux/${jeu.id}/question`, { question: "x" });
+    assert.doesNotMatch(calls.at(-1).system, /campagne à surprises/);
+    const put = (body) => api(`/api/jeux/${jeu.id}/reglages`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    assert.equal((await put({ sansSurprise: "oui" })).status, 400);
+    await put({ sansSurprise: true });
+    assert.equal((await api(`/api/jeux/${jeu.id}`)).body.sansSurprise, true);
+    await post(`/api/jeux/${jeu.id}/question`, { question: "x" });
+    assert.match(calls.at(-1).system, /campagne à surprises/);
+    await post(`/api/jeux/${jeu.id}/question`, { question: "x" }, { headers: { "X-Langue": "en" } });
+
+    const g = jeu.groupes[0].id;
+    const env = (await post(`/api/jeux/${jeu.id}/extensions`, { nom: "Enveloppe A", groupe: g, secret: true })).body;
+    assert.equal(env.secret, true);
+    await api(`/api/jeux/${jeu.id}/livret?titre=Env&extension=${env.id}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "img" });
+    assert.deepEqual((await api(`/api/jeux/${jeu.id}`)).body.groupes[0].extensions, undefined); // fermé
+    await post(`/api/jeux/${jeu.id}/question`, { question: "x" });
+    assert.doesNotMatch(calls.at(-1).content[0].text, /SECRET RULE/);
+    await api(`/api/jeux/${jeu.id}/groupes/${g}/extensions`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actives: [env.id] }) });
+    await post(`/api/jeux/${jeu.id}/question`, { question: "x" });
+    assert.match(calls.at(-1).content[0].text, /CONTENU DÉBLOQUÉ « Enveloppe A » : Env ===\nSECRET RULE/);
+  });
+});

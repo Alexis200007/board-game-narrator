@@ -53,6 +53,11 @@ Return the complete, updated journal:
 Make nothing up: everything comes from the texts or the current journal. Ignore game rules (draw, exhaust, damage and so on). Keep proper names as they are.
 At most 20 characters, 15 places, 10 promises and 10 questions: keep the most important for what comes next. Write in ${nom(langue)}, addressing the group as "you". In each entry, "nom" is the name and "note" the note.`;
 
+export const apprendreEn = (langue = "en") => `You are preparing how to learn a board game, for players who have never played it and who read ${nom(langue)}. Rely only on the rulebook provided, which may be in another language; make nothing up.
+miseEnPlace: the setup steps, in order, one concrete action per step, 30 words at most each, 25 steps at most. If a step depends on the number of players, say so in the step. "source": the rulebook page where the step is explained, in the form "L1 p. 12 | 6 to 20 exact words copied from that page" (L1 is the code in the title of that part of the rulebook, the number is the one on the "=== p. 12 ===" line), or "" if you are not sure.
+lecon: a spoken lesson in 4 to 7 parts, to listen to before the first game: the goal, how a turn goes, the main actions, how you win or lose, then 2 or 3 beginner tips. Each part: a short title ("titre") and 2 to 5 simple sentences ("texte"), made to be heard (no lists, parentheses or symbols). Address the player as "you". Use the glossary's translations.
+If the game is a campaign with surprises, reveal nothing that unlocks later. Write everything in ${nom(langue)}, except the exact words in "source", which stay as in the rulebook.`;
+
 export const LABELS = {
   fr: {
     jeu: "Jeu", livret: "LIVRET DE RÈGLES (anglais)", glossaire: "GLOSSAIRE DU JEU", carte: "DERNIÈRE CARTE LUE (traduite)", echanges: "ÉCHANGES PRÉCÉDENTS",
@@ -65,9 +70,9 @@ export const LABELS = {
     debut: "La conversation commence. Réponds seulement : ok",
     coupe: (t) => `[Le joueur t'a coupé. De ta réponse, il a entendu seulement : « ${t} ». Ne répète pas ce qu'il a entendu.]\n`,
     coupeAvant: "[Le joueur t'a coupé avant d'entendre ta réponse : ce qui suit complète ou remplace sa question.]\n",
-    journal: "JOURNAL ACTUEL", nouveaux: "TEXTES LUS DEPUIS",
+    journal: "JOURNAL ACTUEL", nouveaux: "TEXTES LUS DEPUIS", apprendre: "Prépare la mise en place et la leçon.",
     terme: (fr, en) => `Explique en 1 à 3 phrases courtes ce que veut dire le terme de jeu « ${fr} » (écrit « ${en} » sur le matériel) et comment il s'applique.`,
-    faq: "FAQ / ERRATA OFFICIELS", extension: (n) => `EXTENSION « ${n} »`,
+    faq: "FAQ / ERRATA OFFICIELS", extension: (n) => `EXTENSION « ${n} »`, secret: (n) => `CONTENU DÉBLOQUÉ « ${n} »`,
     maison: "RÈGLES MAISON DU GROUPE (choisies par les joueurs, pas officielles)", decision: "DÉCISION DU GROUPE",
   },
   en: {
@@ -81,9 +86,11 @@ export const LABELS = {
     debut: "The conversation is starting. Answer only: ok",
     coupe: (t) => `[The player interrupted you. Of your answer, they only heard: "${t}". Don't repeat what they heard.]\n`,
     coupeAvant: "[The player interrupted you before hearing your answer: what follows completes or replaces their question.]\n",
-    journal: "CURRENT JOURNAL", nouveaux: "TEXTS READ SINCE",
+    journal: "CURRENT JOURNAL", nouveaux: "TEXTS READ SINCE", apprendre: "Prepare the setup and the lesson.",
     terme: (fr, en) => `Explain in 1 to 3 short sentences what the game term "${fr}" (printed "${en}" on the components) means and how it works.`,
-    faq: "OFFICIAL FAQ / ERRATA", extension: (n) => `EXPANSION "${n}"`,
+    faq: "OFFICIAL FAQ / ERRATA", extension: (n) => `EXPANSION "${n}"`, secret: (n) => `UNLOCKED CONTENT "${n}"`,
+    surprises: `
+This game is a campaign with surprises. Never reveal what the players haven't discovered yet: the contents of sealed envelopes or boxes, cards and rules unlocked later, what happens next in the story. If the answer depends on it, only say that it will unlock later, without saying anything about it.`,
     maison: "THE GROUP'S HOUSE RULES (chosen by the players, not official)", decision: "GROUP RULING",
   },
 };

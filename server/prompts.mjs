@@ -1,11 +1,16 @@
 // Consignes de Claude pour le livret de règles, l'aide aux règles et le résumé de partie.
 import { codesLivret } from "./references.mjs";
-import { LABELS, rulesQuestionEn, directEn, summaryEn, aideEn, journalEn } from "./prompts-en.mjs";
+import { LABELS, rulesQuestionEn, directEn, summaryEn, aideEn, journalEn, apprendreEn } from "./prompts-en.mjs";
 
 const SOURCES = `
 Les parties du livret marquées FAQ / ERRATA OFFICIELS corrigent les règles : quand elles contredisent le livret, elles l'emportent, et dis-le. Les parties marquées EXTENSION font partie du jeu de ce groupe.
 Les règles maison du groupe, s'il y en a, sont choisies par les joueurs et ne sont pas officielles. Si l'une d'elles change la réponse, donne la règle officielle, puis dis clairement ce que change votre règle maison, et ajoute sa marque, par exemple [[M1]], sur sa propre ligne à la fin. Ne présente jamais une règle maison comme officielle.
 Une ligne marquée DÉCISION DU GROUPE est la façon dont le groupe a tranché une règle officielle mal comprise : suis-la quand elle s'applique, dis que c'est la décision de votre groupe et ajoute sa marque de la même façon.`;
+
+const SURPRISES = `
+Ce jeu est une campagne à surprises. Ne révèle jamais ce que les joueurs n'ont pas encore découvert : contenu d'enveloppes ou de boîtes scellées, cartes et règles débloquées plus tard, suite de l'histoire. Si la réponse en dépend, dis seulement que ça se débloquera plus tard, sans rien en dire.`;
+/** Campagne à surprises : le choix fait dans « Le jeu », sinon deviné d'après le nom (Legacy, Pandémie). */
+export const aSurprisesJeu = (jeu) => jeu.sansSurprise ?? /legacy|pand[eé]mi/i.test([jeu.nom, ...(jeu.livret || []).map((p) => p.titre)].join(" "));
 
 /** Règles maison du groupe, numérotées pour que Claude puisse les citer ([[M1]]). */
 export function texteMaison(maison = [], langue = "fr") {
@@ -35,8 +40,9 @@ C'est une conversation en direct. Commence par une phrase très courte (3 à 8 m
 /** Consignes de la conversation en direct : le livret y est pour toute la conversation. */
 export function directSystem(jeu, langue = "fr", { actives = null, maison = [] } = {}) {
   const L = LABELS[langue];
+  const surprises = aSurprisesJeu(jeu) ? (langue === "fr" ? SURPRISES : L.surprises) : "";
   const glossaire = Object.entries(jeu.glossaire).map(([en, fr]) => `- ${en} → ${fr}`).join("\n") || L.vide;
-  return `${langue === "fr" ? rulesQuestionSystem({ vocal: true }) + DIRECT : directEn(langue)}
+  return `${langue === "fr" ? rulesQuestionSystem({ vocal: true }) + DIRECT : directEn(langue)}${surprises}
 
 ${L.jeu} : ${jeu.nom}
 
@@ -47,8 +53,9 @@ ${L.glossaire} :
 ${glossaire}${texteMaison(maison, langue)}`;
 }
 
-export function rulesQuestionSystem({ vocal = false, langue = "fr" } = {}) {
-  if (langue !== "fr") return rulesQuestionEn(vocal, langue);
+export function rulesQuestionSystem({ vocal = false, langue = "fr", surprises = false } = {}) {
+  if (langue !== "fr") return rulesQuestionEn(vocal, langue) + (surprises ? LABELS[langue].surprises : "");
+  if (surprises) return rulesQuestionSystem({ vocal, langue }) + SURPRISES;
   return `Tu aides une famille qui joue à un jeu de société en anglais. Le joueur qui te pose des questions ne lit que le français.
 Réponds en français, en texte simple (pas de titres, pas de tableaux), en 1 à 5 phrases courtes, comme on répond à quelqu'un autour de la table.
 Appuie-toi d'abord sur le livret de règles fourni ; cite la section entre guillemets en anglais quand ça aide à la retrouver, par exemple (section « Combat »).
@@ -119,8 +126,32 @@ export function nettoyerJournal(data) {
   return Object.values(j).some((l) => l.length) ? j : null;
 }
 
+export const APPRENDRE_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["miseEnPlace", "lecon"],
+  properties: {
+    miseEnPlace: { type: "array", items: { type: "object", additionalProperties: false, required: ["texte", "source"], properties: { texte: { type: "string" }, source: { type: "string" } } } },
+    lecon: { type: "array", items: { type: "object", additionalProperties: false, required: ["titre", "texte"], properties: { titre: { type: "string" }, texte: { type: "string" } } } },
+  },
+};
+
+export const APPRENDRE_SYSTEM = `Tu prépares l'apprentissage d'un jeu de société pour des joueurs qui ne l'ont jamais joué et qui lisent le français. Appuie-toi uniquement sur le livret fourni ; n'invente rien.
+miseEnPlace : les étapes de la mise en place, dans l'ordre, une action concrète par étape, 30 mots au plus chacune, 25 étapes au plus. Si une étape dépend du nombre de joueurs, dis-le dans l'étape. "source" : la page du livret où l'étape est expliquée, au format « L1 p. 12 | 6 à 20 mots exacts recopiés de cette page » (L1 est le code du titre de la partie du livret, le numéro celui de la ligne « === p. 12 === »), ou "" si tu n'es pas sûr.
+lecon : une leçon parlée de 4 à 7 parties, à écouter avant la première partie : le but du jeu, le déroulement d'un tour, les actions principales, comment on gagne ou perd, puis 2 ou 3 conseils de débutant. Chaque partie : un titre court et 2 à 5 phrases simples, faites pour être entendues (pas de listes, de parenthèses ni de symboles). Tutoie le joueur. Utilise les traductions du glossaire.
+Si le jeu est une campagne à surprises, ne révèle rien de ce qui se débloque plus tard.`;
+
+/** Garde les étapes et parties utilisables ; null s'il n'y a rien. */
+export function nettoyerApprendre(data) {
+  const texte = (v) => (typeof v === "string" ? v.trim() : "");
+  const miseEnPlace = (Array.isArray(data?.miseEnPlace) ? data.miseEnPlace : []).map((e) => ({ texte: texte(e?.texte), source: texte(e?.source) })).filter((e) => e.texte).slice(0, 30);
+  const lecon = (Array.isArray(data?.lecon) ? data.lecon : []).map((p) => ({ titre: texte(p?.titre), texte: texte(p?.texte) })).filter((p) => p.titre && p.texte).slice(0, 8);
+  return miseEnPlace.length || lecon.length ? { miseEnPlace, lecon } : null;
+}
+
 export const summarySystem = (langue) => (langue === "fr" ? SUMMARY_SYSTEM : summaryEn(langue));
 export const aideSystem = (langue) => (langue === "fr" ? AIDE_SYSTEM : aideEn(langue));
+export const apprendreSystem = (langue) => (langue === "fr" ? APPRENDRE_SYSTEM : apprendreEn(langue));
 export const journalSystem = (langue) => (langue === "fr" ? JOURNAL_SYSTEM : journalEn(langue));
 
 /** Repère de la version du livret : change quand une page est ajoutée ou retirée. */
@@ -159,7 +190,8 @@ export function livretPourQuestion(livret = [], langue = "fr", { actives = null,
   const codes = codesLivret(livret); // codes de tout le livret : les mêmes pour tous les groupes
   const noms = new Map((extensions || []).map((e) => [e.id, e.nom]));
   const rang = (p) => (p.genre === "faq" ? 0 : p.extension ? 2 : 1);
-  const tete = (p) => (p.genre === "faq" ? `${L.faq} : ` : p.extension ? `${L.extension(noms.get(p.extension) || "?")} : ` : "");
+  const secrets = new Set((extensions || []).filter((e) => e.secret).map((e) => e.id));
+  const tete = (p) => (p.genre === "faq" ? `${L.faq} : ` : p.extension ? `${(secrets.has(p.extension) ? L.secret : L.extension)(noms.get(p.extension) || "?")} : ` : "");
   let out = "";
   for (const page of [...pages].sort((a, b) => rang(a) - rang(b))) {
     const bloc = `=== [${codes.get(page.source || page.id)}] ${tete(page)}${page.titre} ===\n${page.texte}\n\n`;

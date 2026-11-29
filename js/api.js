@@ -64,7 +64,8 @@ export const jeuxApi = {
   /** cible : "" (jeu de base), "faq", ou "ext:<id>" pour une extension. */
   ajouterPage: (id, blob, titre, type, modele, cible = "") =>
     api(`api/jeux/${id}/livret?titre=${encodeURIComponent(titre)}&modele=${encodeURIComponent(modele)}${cible === "faq" ? "&genre=faq" : cible.startsWith("ext:") ? `&extension=${encodeURIComponent(cible.slice(4))}` : ""}`, { method: "POST", body: blob, headers: { "Content-Type": type } }),
-  creerExtension: (id, nom, groupe) => api(`api/jeux/${id}/extensions`, { method: "POST", json: { nom, groupe } }),
+  creerExtension: (id, nom, groupe, secret = false) => api(`api/jeux/${id}/extensions`, { method: "POST", json: { nom, groupe, ...(secret ? { secret } : {}) } }),
+  reglagesJeu: (id, reglages) => api(`api/jeux/${id}/reglages`, { method: "PUT", json: reglages }),
   extensionsGroupe: (id, groupe, actives) => api(`api/jeux/${id}/groupes/${groupe}/extensions`, { method: "PUT", json: { actives } }),
   ajouterMaison: (id, groupe, texte, decision = false) => api(`api/jeux/${id}/maison`, { method: "POST", json: { groupe, texte, ...(decision ? { decision } : {}) } }),
   retirerMaison: (id, groupe, regle) => api(`api/jeux/${id}/maison/${regle}?groupe=${encodeURIComponent(groupe)}`, { method: "DELETE" }),
@@ -83,6 +84,8 @@ export const jeuxApi = {
   questionFlux: (id, groupe, partie, question, modele, onMorceau, image = null) =>
     lireFlux(`api/jeux/${id}/question?flux=1`, { groupe, partie, question, modele, ...(image ? { image } : {}) }, onMorceau),
   question: (id, groupe, partie, question, modele) => api(`api/jeux/${id}/question`, { method: "POST", json: { groupe, partie, question, modele } }),
+  apprendre: (id) => api(`api/jeux/${id}/apprendre`),
+  preparerApprendre: (id, modele) => api(`api/jeux/${id}/apprendre`, { method: "POST", json: { modele } }),
   terme: (id, en, fr, modele) => api(`api/jeux/${id}/terme`, { method: "POST", json: { en, fr, modele } }),
   nouvelleDiscussion: (id, groupe, partie) => api(`api/jeux/${id}/discussion`, { method: "POST", json: { groupe, partie } }),
   signaler: (id, cas) => api(`api/jeux/${id}/evaluations`, { method: "POST", json: cas }),
