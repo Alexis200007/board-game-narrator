@@ -83,6 +83,7 @@ export const jeuxApi = {
   questionFlux: (id, groupe, partie, question, modele, onMorceau, image = null) =>
     lireFlux(`api/jeux/${id}/question?flux=1`, { groupe, partie, question, modele, ...(image ? { image } : {}) }, onMorceau),
   question: (id, groupe, partie, question, modele) => api(`api/jeux/${id}/question`, { method: "POST", json: { groupe, partie, question, modele } }),
+  nouvelleDiscussion: (id, groupe, partie) => api(`api/jeux/${id}/discussion`, { method: "POST", json: { groupe, partie } }),
   signaler: (id, cas) => api(`api/jeux/${id}/evaluations`, { method: "POST", json: cas }),
   couts: () => api("api/couts"),
   journal: (id, groupe, modele) => api(`api/jeux/${id}/journal`, { method: "POST", json: { groupe, modele } }).then((d) => d.journal),

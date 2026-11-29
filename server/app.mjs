@@ -93,6 +93,8 @@ function cibleDe(url, jeu) {
 }
 // Groupe demandé (ou le premier) ; partie demandée dans ce groupe (ou la dernière).
 const findGroupe = (g, id) => g.groupes.find((x) => x.id === id) || g.groupes[0];
+/** Discussion depuis la dernière « Nouvelle discussion » : les échanges d'avant restent gardés, mais Claude ne les voit plus. */
+const discussionActuelle = (partie) => partie.discussion.slice(partie.debutDiscussion || 0);
 const findPartie = (groupe, id) => groupe.parties.find((p) => p.id === id) || groupe.parties.at(-1);
 
 export function createHandler({ root, runClaude, runTask, tts = null, store = null, audioCache = null, conversations = createConversations(), images = null, claude = "cli", connexion = false, couts = null, evaluations = null, tarifVoix = null, maxBytes = 8 * 1024 * 1024 }) {
@@ -498,7 +500,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
         const p = await readJson(req);
         const partie = findPartie(findGroupe(jeu, p.groupe), p.partie);
         const derniere = partie.cartes.at(-1);
-        const echanges = partie.discussion.slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n") || L.aucun;
+        const echanges = discussionActuelle(partie).slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n") || L.aucun;
         const session = randomUUID();
         const groupeDirect = findGroupe(jeu, p.groupe);
         conversations.creer(session, id, {
@@ -573,7 +575,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       const groupe = findGroupe(jeu, p.groupe);
       const partie = findPartie(groupe, p.partie);
       const derniere = partie.cartes.at(-1);
-      const echanges = partie.discussion.slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n");
+      const echanges = discussionActuelle(partie).slice(-8).map((m) => `${m.role === "joueur" ? L.joueur : L.aide} : ${m.texte}`).join("\n");
       const { texte, prefixe } = texteQuestion({ jeu, glossaire: glossaireDe(jeu, langue), carte: derniere ? textOf(derniere.analyse) : "", echanges, question: photo ? `${question}\n${L.photoJointe}` : question, langue, ...optionsGroupe(groupe) });
       // ?flux=1 : la réponse part au fil de l'écriture, une ligne JSON par morceau (comme un chat d'IA).
       const flux = new URL(req.url, "http://localhost").searchParams.get("flux") === "1";
@@ -597,6 +599,18 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       });
       if (flux) { envoyer({ fin: true, reponse, ...extra }); return res.end(); }
       return sendJson(res, 200, { reponse, ...extra });
+    }
+
+    // Nouvelle discussion dans Règles : l'aide repart de zéro.
+    if (sub === "discussion" && req.method === "POST") {
+      const p = await readJson(req);
+      let debut = 0;
+      await store.update(id, (j) => {
+        const partie = findPartie(findGroupe(j, p.groupe), p.partie);
+        partie.debutDiscussion = debut = partie.discussion.length;
+        return j;
+      });
+      return sendJson(res, 200, { debutDiscussion: debut });
     }
 
     // « Réponse fausse ? » : la bonne réponse devient une question de test (npm run evaluer).

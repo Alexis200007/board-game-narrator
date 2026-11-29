@@ -359,4 +359,7 @@ export const EN = {
   "Journal mis à jour": "Journal updated",
   // Espagnol et allemand
   "Reprendre la photo": "Retake",
+  // Nouvelle discussion
+  "Nouvelle discussion": "New conversation",
+  "Nouvelle discussion : l'aide repart de zéro": "New conversation: the helper starts fresh",
 };

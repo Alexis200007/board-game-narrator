@@ -149,6 +149,7 @@ function majEntete(view) {
   $("titre-vue").textContent = view === "result" ? titreLecture : TITRES[view] ?? "";
   $("btn-retour").hidden = !profond || view === "loading";
   $("btn-settings").hidden = ["crop", "loading", "reglages"].includes(view);
+  $("btn-nouvelle-discussion").hidden = view !== "regles" || !discussionVisible().length;
 }
 const RETOURS = { reglages: () => closeSettings(), aide: () => retourAide(), result: () => retourLecture(), crop: () => { hideError(); if (cropTarget === "livret" && currentGame) return ouvrirJeu(); if (cropTarget === "question" && currentGame) return openRegles(); show("home"); } };
 $("btn-retour").addEventListener("click", () => RETOURS[vueActuelle]?.());
@@ -1487,10 +1488,26 @@ function accueilChat() {
   chat().append(li);
 }
 
+/** Messages de la discussion en cours (depuis la dernière « Nouvelle discussion »). */
+const discussionVisible = () => { const p = currentPartie(); return p ? p.discussion.slice(p.debutDiscussion || 0) : []; };
+
+$("btn-nouvelle-discussion").addEventListener("click", async () => {
+  if (chatOccupe || !currentGame) return;
+  const g = currentGame.id, partie = currentPartie();
+  try {
+    const { debutDiscussion } = await jeuxApi.nouvelleDiscussion(g, currentGroupe().id, partie.id);
+    if (currentGame?.id !== g) return;
+    partie.debutDiscussion = debutDiscussion;
+    openRegles();
+    avis(t("Nouvelle discussion : l'aide repart de zéro"));
+    input.focus();
+  } catch (err) { showError(err.message, false); }
+});
+
 function openRegles() {
   hideError();
   chat().replaceChildren();
-  const discussion = currentPartie().discussion;
+  const discussion = discussionVisible();
   let question = "";
   for (const m of discussion) {
     if (m.role === "joueur") msgJoueur(question = m.texte, m.photo || null);
@@ -1528,6 +1545,7 @@ async function envoyerQuestion(question, { flux = null, onTexte = () => {}, onRe
   chatOccupe = true;
   majEnvoi();
   chat().querySelector(".chat-accueil")?.remove();
+  $("btn-nouvelle-discussion").hidden = false;
   const qLi = msgJoueur(question, photo?.url || null);
   const rep = msgAide();
   qLi.classList.add("nouveau");

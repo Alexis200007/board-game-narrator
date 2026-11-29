@@ -546,3 +546,23 @@ test("journal de campagne : seulement les cartes nouvelles, journal précédent 
     assert.equal(en.body.groupes[0].journal, null); // chaque langue a son journal
   });
 });
+
+test("nouvelle discussion : les échanges d'avant ne sont plus envoyés, mais restent gardés", async () => {
+  const calls = [];
+  const runTask = async (opts) => { calls.push(opts); return { ok: true, text: `Réponse ${calls.length}.` }; };
+  await withApp({ runTask }, async ({ api, post }) => {
+    const jeu = (await post("/api/jeux", { nom: "Test" })).body;
+    await post(`/api/jeux/${jeu.id}/question`, { question: "Première question ?" });
+    await post(`/api/jeux/${jeu.id}/question`, { question: "Deuxième ?" });
+    assert.match(calls.at(-1).content[0].text, /Première question \?/);
+    const r = await post(`/api/jeux/${jeu.id}/discussion`, {});
+    assert.equal(r.body.debutDiscussion, 4);
+    await post(`/api/jeux/${jeu.id}/question`, { question: "Troisième ?" });
+    const q = calls.at(-1).content[0].text;
+    assert.doesNotMatch(q, /Première question|Réponse 1/);
+    assert.match(q, /ÉCHANGES PRÉCÉDENTS :\n\(aucun\)/);
+    const partie = (await api(`/api/jeux/${jeu.id}`)).body.groupes[0].parties[0];
+    assert.equal(partie.discussion.length, 6);
+    assert.equal(partie.debutDiscussion, 4);
+  });
+});

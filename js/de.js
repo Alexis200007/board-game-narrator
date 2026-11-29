@@ -344,4 +344,6 @@ export const DE = {
   "Écrire le journal": "Tagebuch schreiben",
   "Journal mis à jour": "Tagebuch aktualisiert",
   "Reprendre la photo": "Neu aufnehmen",
+  "Nouvelle discussion": "Neues Gespräch",
+  "Nouvelle discussion : l'aide repart de zéro": "Neues Gespräch: Die Hilfe fängt von vorn an",
 };
