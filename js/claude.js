@@ -8,20 +8,11 @@ export const AMBIANCES = ["aucune", "taverne", "foret", "donjon", "tempete", "co
 export const ANALYSIS_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["type", "texte_original", "segments", "glossaire", "ambiance"],
+  required: ["type", "ambiance", "texte_original", "segments", "glossaire"],
   properties: {
     type: { type: "string", enum: ["regle", "histoire", "carte", "mixte"] },
-    texte_original: { type: "string" },
-    glossaire: {
-      type: "array",
-      items: {
-        type: "object",
-        additionalProperties: false,
-        required: ["en", "fr"],
-        properties: { en: { type: "string" }, fr: { type: "string" } },
-      },
-    },
     ambiance: { type: "string", enum: AMBIANCES },
+    texte_original: { type: "string" },
     segments: {
       type: "array",
       items: {
@@ -37,8 +28,91 @@ export const ANALYSIS_SCHEMA = {
         },
       },
     },
+    glossaire: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["en", "fr"],
+        properties: { en: { type: "string" }, fr: { type: "string" } },
+      },
+    },
   },
 };
+
+/**
+ * Réponse en JSON écrit directement (Claude Code) : une seule passe, et les passages arrivent au fil de l'écriture.
+ * (L'option --json-schema du CLI passe par un outil que le modèle remplit souvent deux fois : deux fois plus long.)
+ */
+export function consigneJson(langue = "fr") {
+  const texte = langue === "fr"
+    ? "Réponds uniquement par un objet JSON valide qui suit ce schéma, sans texte avant ou après et sans bloc de code. Écris les clés dans cet ordre : type, ambiance, texte_original, segments, glossaire."
+    : "Answer only with a valid JSON object that follows this schema, with no text before or after it and no code block. Write the keys in this order: type, ambiance, texte_original, segments, glossaire.";
+  return `\n\n${texte}\n${JSON.stringify(ANALYSIS_SCHEMA)}`;
+}
+
+/**
+ * L'objet JSON d'une réponse en texte, même entouré d'un bloc de code ou d'une phrase ; null sinon.
+ * Il arrive que Claude s'interrompe, s'excuse et réécrive l'objet en entier : le dernier objet complet l'emporte.
+ */
+export function extraireJson(texte) {
+  if (typeof texte !== "string") return null;
+  const objets = [];
+  let profondeur = 0, debut = -1, chaine = false, echap = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (chaine) {
+      if (echap) echap = false;
+      else if (c === "\\") echap = true;
+      else if (c === '"') chaine = false;
+      continue;
+    }
+    if (c === '"') { if (profondeur > 0) chaine = true; }
+    else if (c === "{") { if (profondeur++ === 0) debut = i; }
+    else if (c === "}" && profondeur > 0 && --profondeur === 0) objets.push(texte.slice(debut, i + 1));
+  }
+  for (const o of objets.reverse()) {
+    try { return JSON.parse(o); } catch { /* objet abîmé : on essaie le précédent */ }
+  }
+  return null;
+}
+
+/**
+ * Lit la réponse pendant qu'elle s'écrit : onAmbiance dès que l'ambiance est connue,
+ * onSegment(passage) à chaque passage complet, déjà vérifié. Rend la fonction à appeler avec chaque morceau.
+ */
+export function createLecteurSegments({ onSegment = () => {}, onAmbiance = () => {} } = {}) {
+  let texte = "", pos = -1, profondeur = 0, debut = -1, chaine = false, echap = false, ambiance = false, fini = false;
+  return (morceau) => {
+    texte += morceau;
+    if (!ambiance) {
+      const m = /"ambiance"\s*:\s*"([a-z]+)"/.exec(texte);
+      if (m) { ambiance = true; if (AMBIANCES.includes(m[1])) onAmbiance(m[1]); }
+    }
+    if (pos < 0) {
+      const m = /"segments"\s*:\s*\[/.exec(texte);
+      if (!m) return;
+      pos = m.index + m[0].length;
+    }
+    for (; pos < texte.length && !fini; pos++) {
+      const c = texte[pos];
+      if (chaine) {
+        if (echap) echap = false;
+        else if (c === "\\") echap = true;
+        else if (c === '"') chaine = false;
+        continue;
+      }
+      if (c === '"') chaine = true;
+      else if (c === "{") { if (profondeur++ === 0) debut = pos; }
+      else if (c === "}" && --profondeur === 0 && debut >= 0) {
+        let s = null;
+        try { s = normaliserSegment(JSON.parse(texte.slice(debut, pos + 1))); } catch { /* passage illisible : le résultat final tranchera */ }
+        if (s) onSegment(s);
+        debut = -1;
+      } else if (c === "]" && profondeur === 0) fini = true;
+    }
+  };
+}
 
 export const SYSTEM_PROMPT = `Tu es le narrateur et traducteur d'une famille qui joue à des jeux de société en anglais. Un des joueurs ne parle que français : ta traduction et ta narration lui permettent de suivre la partie en temps réel.
 
@@ -97,23 +171,54 @@ ${entries.map(([en, fr]) => `- ${en} → ${fr}`).join("\n")}`;
 
 const ROLES = new Set(["narrateur", "personnage", "regle"]);
 
+/** Réponse au fil de l'eau : une ligne JSON par événement (ambiance, passage, fin ou erreur). */
+async function lireFluxAnalyse(res, onSegment, onAmbiance) {
+  const lecteur = res.body.getReader(), decodeur = new TextDecoder();
+  let tampon = "";
+  for (;;) {
+    const { value, done } = await lecteur.read();
+    if (done) break;
+    tampon += decodeur.decode(value, { stream: true });
+    const lignes = tampon.split("\n");
+    tampon = lignes.pop();
+    for (const l of lignes) {
+      if (!l.trim()) continue;
+      const m = JSON.parse(l);
+      if (m.ambiance) onAmbiance(m.ambiance);
+      if (m.segment) onSegment(m.segment);
+      if (m.erreur) throw new Error(tErreur(m.erreur));
+      if (m.fin) {
+        const r = validateAnalysis(m.data);
+        if (!r.ok) throw new Error(tErreur(r.erreur));
+        return r.data;
+      }
+    }
+  }
+  throw new Error(t("La réponse a été coupée. Réessaie."));
+}
+
+/** Un passage tel que l'app le lit ; null s'il est vide ; false s'il est mal formé. */
+export function normaliserSegment(s) {
+  if (!s || !ROLES.has(s.role) || typeof s.texte_fr !== "string") return false;
+  if (!s.texte_fr.trim()) return null;
+  return {
+    role: s.role,
+    personnage: typeof s.personnage === "string" ? s.personnage : "",
+    genre: ["homme", "femme"].includes(s.genre) ? s.genre : "inconnu",
+    ton: s.role === "regle" ? "" : typeof s.ton === "string" ? s.ton.trim() : "",
+    texte_fr: s.texte_fr.trim(),
+  };
+}
+
 export function validateAnalysis(obj) {
   if (!obj || typeof obj !== "object" || !Array.isArray(obj.segments)) {
     return { ok: false, erreur: "Réponse inattendue de Claude. Réessaie." };
   }
   const segments = [];
-  for (const s of obj.segments) {
-    if (!s || !ROLES.has(s.role) || typeof s.texte_fr !== "string") {
-      return { ok: false, erreur: "Réponse inattendue de Claude. Réessaie." };
-    }
-    if (!s.texte_fr.trim()) continue;
-    segments.push({
-      role: s.role,
-      personnage: typeof s.personnage === "string" ? s.personnage : "",
-      genre: ["homme", "femme"].includes(s.genre) ? s.genre : "inconnu",
-      ton: s.role === "regle" ? "" : typeof s.ton === "string" ? s.ton.trim() : "",
-      texte_fr: s.texte_fr.trim(),
-    });
+  for (const brut of obj.segments) {
+    const s = normaliserSegment(brut);
+    if (s === false) return { ok: false, erreur: "Réponse inattendue de Claude. Réessaie." };
+    if (s) segments.push(s);
   }
   if (segments.length === 0) return { ok: false, erreur: NO_TEXT_ERROR };
   return {
@@ -138,18 +243,22 @@ export async function enBase64(blob) {
   return btoa(s);
 }
 
-/** Envoie la photo (JPEG), ou plusieurs photos qui se suivent, au serveur du PC. Lève une Error en français. */
-export async function analyzeImage(photos, model, { jeu = "", groupe = "", partie = "" } = {}) {
+/**
+ * Envoie la photo (JPEG), ou plusieurs photos qui se suivent, au serveur du PC. Lève une Error en français.
+ * onSegment / onAmbiance : les passages arrivent un par un pendant que Claude écrit (la lecture peut commencer).
+ */
+export async function analyzeImage(photos, model, { jeu = "", groupe = "", partie = "" } = {}, { onSegment = null, onAmbiance = () => {} } = {}) {
   const liste = Array.isArray(photos) ? photos : [photos];
   const corps = liste.length > 1
     ? { body: JSON.stringify({ images: await Promise.all(liste.map(enBase64)) }), headers: { ...enTeteLangue, "Content-Type": "application/json" } }
     : { body: liste[0], headers: enTeteLangue };
   let res;
   try {
-    res = await fetch(`api/analyser?modele=${encodeURIComponent(model)}&jeu=${encodeURIComponent(jeu)}&groupe=${encodeURIComponent(groupe)}&partie=${encodeURIComponent(partie)}`, { method: "POST", ...corps });
+    res = await fetch(`api/analyser?modele=${encodeURIComponent(model)}&jeu=${encodeURIComponent(jeu)}&groupe=${encodeURIComponent(groupe)}&partie=${encodeURIComponent(partie)}${onSegment ? "&flux=1" : ""}`, { method: "POST", ...corps });
   } catch {
     throw new Error(t("Impossible de joindre le serveur. Vérifie ta connexion (et Tailscale, si tu l'utilises)."));
   }
+  if (onSegment && res.ok && (res.headers.get("content-type") || "").includes("ndjson")) return lireFluxAnalyse(res, onSegment, onAmbiance);
   const body = await res.json().catch(() => null);
   if (!res.ok || !body?.ok) throw new Error(tErreur(body?.erreur || `Erreur du serveur (${res.status}).`));
   const result = validateAnalysis(body.data);

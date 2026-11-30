@@ -73,7 +73,8 @@ export function createPlayer(audioEl, { fetchAudio, onState = () => {}, onEtat =
     audioEl.pause();
     finishCurrent?.();
     const end = start + count;
-    for (let i = start; i < end; i++) get(i).catch(() => {}); // tout part dans l'ordre de lecture
+    // Tout part dans l'ordre de lecture (au plus 40 d'avance : une carte lue au fil de l'écriture n'a pas encore de fin).
+    for (let i = start; i < Math.min(end, start + 40); i++) get(i).catch(() => {});
     for (let i = start; i < end; i++) {
       if (myRun !== run) return;
       position = i;
@@ -87,6 +88,7 @@ export function createPlayer(audioEl, { fetchAudio, onState = () => {}, onEtat =
         blob = await next;
       } catch (err) {
         if (myRun !== run) return;
+        if (err?.fin) break; // carte reçue au fil de l'eau : plus de passage
         onState(i, "erreur", err);
         continue;
       }

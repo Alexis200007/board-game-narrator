@@ -61,7 +61,10 @@ audio.playbackRate = settings.rate;
 let caster = makeCaster();
 
 const player = createPlayer(audio, {
-  fetchAudio: (i) => speakWithFallback(ttsText(analysis.segments[i]), segmentVoices[i]),
+  fetchAudio: async (i) => {
+    await passagePret(i); // carte reçue au fil de l'écriture : on attend que ce passage soit écrit
+    return speakWithFallback(ttsText(analysis.segments[i]), segmentVoices[i]);
+  },
   onEtat(etat) {
     ecran.garder("lecture", etat === "lecture");
     if (etat === "fini") oublierLecture();
@@ -356,6 +359,45 @@ $("chat-photo-retirer").addEventListener("click", () => { if (photoJointe) URL.r
 // ---------- Sélection → analyse → narration ----------
 let traduction = 0; // « Annuler » : la réponse en retard n'ouvre rien
 $("btn-annuler").addEventListener("click", () => { traduction++; $("btn-annuler").hidden = true; show("crop"); });
+// ---------- Carte lue pendant que Claude l'écrit ----------
+// Le premier passage est lu dès qu'il est traduit ; les suivants arrivent pendant qu'il parle.
+let enEcriture = null; // { fini, attentes: Map(index → [ok, ko]) } pendant l'écriture de la carte
+function passagePret(i) {
+  if (analysis?.segments[i]) return Promise.resolve();
+  if (!enEcriture || enEcriture.fini) return Promise.reject(Object.assign(new Error("fin"), { fin: true }));
+  return new Promise((ok, ko) => enEcriture.attentes.set(i, [...(enEcriture.attentes.get(i) || []), [ok, ko]]));
+}
+function finEcriture() {
+  if (!enEcriture) return;
+  enEcriture.fini = true;
+  for (const [i, liste] of enEcriture.attentes) for (const [ok, ko] of liste) (analysis?.segments[i] ? ok() : ko(Object.assign(new Error("fin"), { fin: true })));
+  enEcriture.attentes.clear();
+}
+function premierPassage(ambianceCarte) {
+  enEcriture = { fini: false, attentes: new Map() };
+  analysis = { type: "mixte", texte_original: "", segments: [], glossaire: [], ambiance: ambianceCarte || "aucune" };
+  segmentVoices = [];
+  resultReturn = "home";
+  titreLecture = t("Lecture");
+  $("btn-annuler").hidden = true;
+  renderResult();
+  $("original").textContent = t("Traduction en cours");
+  show("result");
+  narrationRun++;
+  if (settings.ambiance && ambianceCarte && ambianceCarte !== "aucune") ambiance.play(ambianceCarte);
+  else ambiance.fadeOut();
+  const run = narrationRun;
+  player.playFrom(0, Infinity).then(() => { setTimeout(() => { if (run === narrationRun) ambiance.fadeOut(3000); }, 2500); });
+}
+function passageRecu(s) {
+  const i = analysis.segments.length;
+  analysis.segments.push(s);
+  segmentVoices.push(caster.voiceFor(s));
+  $("segments").append(lignePassage(s, i));
+  for (const [ok] of enEcriture.attentes.get(i) || []) ok();
+  enEcriture.attentes.delete(i);
+}
+
 async function translate(job) {
   const moi = ++traduction;
   lastJob = job;
@@ -370,19 +412,42 @@ async function translate(job) {
     for (const p of photos) images.push(await cropAndResize(p.img, p.crop));
     if (moi !== traduction) return;
     $("loading-text").textContent = t("Traduction en cours");
-    const a = await analyzeImage(images.length > 1 ? images : images[0], settings.model, { jeu: currentGame?.id, groupe: currentGroupe()?.id, partie: currentPartie()?.id });
+    let ambianceCarte = null, commence = false;
+    const a = await analyzeImage(images.length > 1 ? images : images[0], settings.model, { jeu: currentGame?.id, groupe: currentGroupe()?.id, partie: currentPartie()?.id }, {
+      onAmbiance: (am) => { ambianceCarte = am; },
+      onSegment: (s) => {
+        if (moi !== traduction) return;
+        if (!commence) { commence = true; premierPassage(ambianceCarte); }
+        passageRecu(s);
+      },
+    });
     if (moi !== traduction) { if (currentGame) refreshGame(); return; }
-    analysis = a;
+    suite = [];
+    if (commence) {
+      // La lecture a déjà commencé : la carte complète remplace celle écrite au fil de l'eau (mêmes passages).
+      const voix = segmentVoices;
+      analysis = a;
+      segmentVoices = a.segments.map((s, i) => voix[i] || caster.voiceFor(s));
+      // Claude a pu se reprendre en cours d’écriture : si un passage déjà montré a changé, la liste est refaite.
+      const ecrits = [...$("segments").children].length;
+      if (a.segments.slice(0, ecrits).some((s, i) => s.texte_fr !== $("segments").children[i].querySelector("p").textContent.replace(/ /g, " "))) renderResult();
+      else for (let i = ecrits; i < a.segments.length; i++) $("segments").append(lignePassage(a.segments[i], i));
+      $("original").textContent = a.texte_original || t("Texte original indisponible.");
+      finEcriture();
+      saveCaster();
+    } else {
+      $("btn-annuler").hidden = true;
+      playAnalysis(a);
+    }
   } catch (err) {
     if (moi !== traduction) return;
+    finEcriture();
     $("btn-annuler").hidden = true;
+    if (vueActuelle === "result") { showError(err.message || t("Une erreur est survenue."), false); return; }
     show("crop"); // on revient à la sélection pour réessayer ou recadrer
     showError(err.message || t("Une erreur est survenue."));
     return;
   }
-  $("btn-annuler").hidden = true;
-  suite = [];
-  playAnalysis(analysis);
   if (currentGame) refreshGame(); // glossaire et historique mis à jour par le serveur
 }
 
@@ -462,6 +527,7 @@ $("set-suivre-voix").addEventListener("change", (e) => { settings.suivreVoix = e
 
 /** Affiche une carte traduite et la raconte, avec son ambiance. debut : passage où commencer. muet : texte seulement. */
 function playAnalysis(a, from = "home", titre = t("Lecture"), debut = 0, { muet = false } = {}) {
+  enEcriture = null;
   resultReturn = from;
   titreLecture = titre;
   analysis = a;
@@ -493,8 +559,12 @@ function pawnColor(voiceId) {
 
 function renderResult() {
   const ol = $("segments");
-  ol.replaceChildren();
-  analysis.segments.forEach((s, i) => {
+  ol.replaceChildren(...analysis.segments.map((s, i) => lignePassage(s, i)));
+  $("original").textContent = analysis.texte_original || t("Texte original indisponible.");
+  showOriginal(false);
+}
+/** Un passage de la carte : qui parle, le texte (termes touchables), et un toucher le relit. */
+function lignePassage(s, i) {
     const li = document.createElement("li");
     li.className = `line ${s.role}`;
     if (s.role !== "narrateur") {
@@ -521,10 +591,7 @@ function renderResult() {
     p.append(avecTermes(s.texte_fr));
     li.append(p);
     li.addEventListener("click", () => player.playFrom(i, 1));
-    ol.append(li);
-  });
-  $("original").textContent = analysis.texte_original || t("Texte original indisponible.");
-  showOriginal(false);
+    return li;
 }
 
 function showOriginal(on) {

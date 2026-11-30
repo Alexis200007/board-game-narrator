@@ -89,6 +89,7 @@ export function createClaudeApi({ client = null, apiKey } = {}) {
   }
 
   /** Analyse d'une carte (photo JPEG en base64), avec le glossaire du jeu. */
+  /** Avec l'API, le schéma est imposé pendant l'écriture : une seule passe, lisible au fil de l'eau. */
   function runClaude(base64, model, glossaire = {}, { langue = "fr", ...opts } = {}) {
     return runTask({
       content: JSON.parse(buildStdinMessage(base64, langue)).message.content,

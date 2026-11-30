@@ -52,3 +52,16 @@ test("consignes d'analyse : contiennent le glossaire du jeu", () => {
   assert.match(s, /Attack Modifier → Modificateur d'attaque/);
   assert.doesNotMatch(analysisSystem({}), /Glossaire de ce jeu/);
 });
+
+test("JSON en texte : Claude se reprend en cours de route, le dernier objet complet l'emporte", async () => {
+  const { extraireJson, createLecteurSegments } = await import("../js/claude.js");
+  const bon = { type: "carte", ambiance: "aucune", texte_original: "x {y}", segments: [{ role: "regle", personnage: "", genre: "inconnu", ton: "", texte_fr: "Piochez « 1 } carte »." }], glossaire: [] };
+  const texte = `{"type":"carte","segments":[{"role":"regle","texte_fr":"Pio"}[REMOVE]],"glossaire":[]}\n\nPardon, voici la réponse complète :\n\`\`\`json\n${JSON.stringify(bon)}\n\`\`\``;
+  assert.deepEqual(extraireJson(texte), bon);
+  assert.equal(extraireJson("Aucun JSON ici."), null);
+  // Le lecteur au fil de l'eau ne plante pas sur un objet abîmé.
+  const vus = [];
+  const lire = createLecteurSegments({ onSegment: (s) => vus.push(s.texte_fr) });
+  for (const c of texte) lire(c);
+  assert.deepEqual(vus, ["Pio"]);
+});

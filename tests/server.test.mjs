@@ -45,17 +45,38 @@ test("analyser : photo trop lourde refusée", async () => {
   });
 });
 
-test("analyser : une seule analyse à la fois (file d'attente)", async () => {
-  let running = 0, max = 0;
+test("analyser : une carte n'attend jamais la file des autres tâches", async () => {
+  let running = 0, max = 0, libere;
+  const tacheLongue = new Promise((r) => { libere = r; });
+  const runTask = async () => { await tacheLongue; return { ok: true, text: "x" }; };
   const runClaude = async () => {
     running++; max = Math.max(max, running);
     await new Promise((r) => setTimeout(r, 30));
     running--;
     return { ok: true, data: valid };
   };
+  await withServer({ runClaude, runTask }, async (base) => {
+    // Une longue tâche occupe la file (lecture de livret, question…) : les cartes passent quand même.
+    await Promise.all([1, 2].map(() => fetch(`${base}/api/analyser`, { method: "POST", body: "x" }).then((r) => r.json())));
+    assert.equal(max, 2); // deux téléphones : deux cartes en même temps
+    libere();
+  });
+});
+
+test("analyser au fil de l'eau : ambiance, passages puis résultat final", async () => {
+  const runClaude = async (images, model, glossaire, { onText }) => {
+    const json = JSON.stringify({ ...valid, ambiance: "mer" });
+    for (let i = 0; i < json.length; i += 9) onText(json.slice(i, i + 9));
+    return { ok: true, data: valid };
+  };
   await withServer({ runClaude }, async (base) => {
-    await Promise.all([1, 2, 3].map(() => fetch(`${base}/api/analyser`, { method: "POST", body: "x" }).then((r) => r.json())));
-    assert.equal(max, 1);
+    const res = await fetch(`${base}/api/analyser?flux=1`, { method: "POST", body: "x" });
+    assert.match(res.headers.get("content-type"), /ndjson/);
+    const lignes = (await res.text()).trim().split(String.fromCharCode(10)).map((l) => JSON.parse(l));
+    assert.equal(lignes.find((l) => l.ambiance).ambiance, "mer");
+    assert.deepEqual(lignes.filter((l) => l.segment).map((l) => l.segment.texte_fr), valid.segments.filter((s) => s.texte_fr.trim()).map((s) => s.texte_fr.trim()));
+    assert.equal(lignes.at(-1).fin, true);
+    assert.deepEqual(lignes.at(-1).data, valid);
   });
 });
 

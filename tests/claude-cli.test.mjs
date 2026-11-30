@@ -129,3 +129,24 @@ test("plusieurs photos : toutes jointes, avec la consigne d'un seul texte", () =
   assert.match(msg.at(-1).text, /2 photos se suivent/);
   assert.match(JSON.parse(buildStdinMessage(["QUJD", "REVG"], "en")).message.content.at(-1).text, /2 photos follow/);
 });
+
+test("carte : JSON écrit directement, puis schéma imposé seulement si la réponse est illisible", async () => {
+  const { runClaude, parseClaudeOutput } = await import("../server/claude-cli.mjs");
+  const appels = [];
+  const runTask = async (d) => { appels.push(d); return appels.length === 1 ? { ok: false, erreur: "x", illisible: true } : { ok: true, data: { segments: [] } }; };
+  const r = await runClaude("QUJD", "claude-opus-5", {}, { runTask, onText: () => {} });
+  assert.equal(r.ok, true);
+  assert.equal(appels[0].schema, null);
+  assert.match(appels[0].system, /Réponds uniquement par un objet JSON/);
+  assert.deepEqual(appels[1].schema, ANALYSIS_SCHEMA);
+  assert.equal(appels[1].onText, null);
+  // Une réponse lisible ne refait rien ; « aucun texte » non plus.
+  appels.length = 0;
+  await runClaude("QUJD", "claude-opus-5", {}, { runTask: async (d) => { appels.push(d); return { ok: false, erreur: "Aucun texte" }; } });
+  assert.equal(appels.length, 1);
+  // JSON entouré d'un bloc de code : lu quand même.
+  const seg = { role: "regle", personnage: "", genre: "inconnu", ton: "", texte_fr: "Piochez." };
+  const sortie = JSON.stringify({ type: "result", result: "```json\n" + JSON.stringify({ type: "carte", ambiance: "aucune", texte_original: "Draw.", segments: [seg], glossaire: [] }) + "\n```" });
+  assert.equal(parseClaudeOutput(sortie, "analysis").data.segments[0].texte_fr, "Piochez.");
+  assert.equal(parseClaudeOutput(JSON.stringify({ type: "result", result: "Voici la traduction." }), "analysis").illisible, true);
+});

@@ -9,6 +9,7 @@ import { newPartie, newGroupe } from "./store.mjs";
 import { audioKey } from "./audio-cache.mjs";
 import { aSurprisesJeu } from "./prompts.mjs";
 import { ANALYSIS_SCHEMA, analysisSystem } from "../js/claude.js";
+import { createLecteurSegments } from "../js/claude.js";
 import { journalSystem, JOURNAL_SCHEMA, nettoyerJournal, apprendreSystem, APPRENDRE_SCHEMA, nettoyerApprendre } from "./prompts.mjs";
 import { RULES_EXTRACT_SYSTEM, rulesQuestionSystem, summarySystem, directSystem, livretPourQuestion, texteQuestion, termesPourTranscription, aideSystem, AIDE_SCHEMA, versionLivret, nettoyerAide } from "./prompts.mjs";
 import { LABELS } from "./prompts-en.mjs";
@@ -215,8 +216,17 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
     const langue = langueDe(req);
     const jeuId = url.searchParams.get("jeu");
     const jeu = jeuId && store ? await store.getGame(jeuId) : null;
-    const r = await enqueue(() => runClaude(images, model, jeu ? glossaireDe(jeu, langue) : {}, { langue, onCout: compte("carte") }));
-    if (!r.ok) return sendJson(res, 502, { ok: false, erreur: r.erreur });
+    // ?flux=1 : l'ambiance et chaque passage partent dès qu'ils sont écrits ; la lecture commence sur le téléphone.
+    const flux = url.searchParams.get("flux") === "1";
+    const ligne = (o) => { if (!res.destroyed) res.write(JSON.stringify(o) + "\n"); };
+    if (flux) res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
+    const onText = flux ? createLecteurSegments({ onSegment: (segment) => ligne({ segment }), onAmbiance: (ambiance) => ligne({ ambiance }) }) : null;
+    // Hors de la file des autres tâches : une carte n'attend jamais une question ou un résumé.
+    const r = await runClaude(images, model, jeu ? glossaireDe(jeu, langue) : {}, { langue, onCout: compte("carte"), onText });
+    if (!r.ok) {
+      if (flux) { ligne({ erreur: r.erreur }); return res.end(); }
+      return sendJson(res, 502, { ok: false, erreur: r.erreur });
+    }
     if (jeu) {
       let lue = null;
       await store.update(jeu.id, (g) => {
@@ -228,6 +238,7 @@ export function createHandler({ root, runClaude, runTask, tts = null, store = nu
       });
       annoncer(jeu.id, lue);
     }
+    if (flux) { ligne({ fin: true, data: r.data }); return res.end(); }
     sendJson(res, 200, { ok: true, data: r.data });
   }
 
