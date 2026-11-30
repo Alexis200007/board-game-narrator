@@ -15,7 +15,8 @@ export function loadImage(file) {
 }
 
 /** crop = { sx, sy, sw, sh } en pixels de la photo, ou null pour la photo entière. */
-export function cropAndResize(img, crop = null, max = 1600) {
+// 1568 px : la taille où Claude ramène toute image ; au-delà, on enverrait des pixels qu'il ne verrait pas.
+export function cropAndResize(img, crop = null, max = 1568) {
   const c = crop || { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight };
   const scale = Math.min(1, max / Math.max(c.sw, c.sh));
   const canvas = document.createElement("canvas");
