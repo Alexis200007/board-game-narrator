@@ -364,22 +364,27 @@
       <div id="vocal-refs"></div>
     </div>
     <button type="button" id="vocal-rond" class="vocal-rond" data-etat="repos" autofocus>
-      <span class="halo"></span>
+      <canvas class="bulle-verre" aria-hidden="true"></canvas>
       <svg class="stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
       <svg class="mic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <p id="vocal-etat" class="vocal-etat" role="status"></p>
     <p id="vocal-aide" class="vocal-aide"></p>
     <div class="vocal-actions">
-      <button type="button" id="vocal-muet" class="vocal-fin" aria-pressed="false">Couper le micro</button>
-      <button type="button" id="vocal-fin" class="vocal-fin">Terminer</button>
+      <button type="button" id="vocal-muet" class="vocal-fin vocal-icone" aria-pressed="false" aria-label="Couper le micro">
+        <svg class="ouvert" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <svg class="coupe" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 3l16 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" id="vocal-fin" class="vocal-fin vocal-icone" aria-label="Terminer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg>
+      </button>
     </div>
   </dialog>
 
   <dialog id="page-dialog" class="page-dialog" aria-labelledby="page-titre">
     <header class="page-tete">
-      <strong id="page-titre"></strong>
-      <button type="button" id="page-fermer" class="vocal-fin" autofocus>Fermer</button>
+      <strong id="page-titre" tabindex="-1" autofocus></strong>
+      <button type="button" id="page-fermer" class="vocal-fin">Fermer</button>
     </header>
     <div id="page-defile" class="page-defile"><div id="page-feuille" class="page-feuille"></div></div>
   </dialog>

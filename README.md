@@ -17,7 +17,7 @@ It is a web app made for the phone. It runs on your own computer or [server](doc
 - **Read a card:** photo, crop, translation, then narration with a voice per character and an optional soundscape.
 - **Game profiles:** each game keeps its glossary, rulebook, groups of players, sessions and character voices.
 - **Rules help:** chat answers based on the rulebook you add (PDF or photos), with a picture of the page and the passage highlighted.
-- **Voice chat:** real-time conversation you can interrupt by speaking.
+- **Voice chat:** real-time conversation you can interrupt by speaking. A glass bubble swells and ripples with your voice (yellow) and with the assistant's (green), and breathes while it searches; it stays still with reduced motion. Muting the mic and ending the chat are icon buttons.
 - **My turn:** a one-page quick reference drawn from the rulebook.
 - **Costs:** Settings shows what cards, questions and voices used, evening by evening.
 - **History and "Previously…":** replay past cards, or hear a recap of the last session.

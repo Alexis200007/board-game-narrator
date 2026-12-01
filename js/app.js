@@ -15,6 +15,7 @@ import { createTranscription, createVeille, createPorte, createConfirmation, seu
 import { entrer, ouvrir, fermer, fenetreDouce, createFlot, parImage, boutonFichier } from "./mouvement.js";
 import { blocReferences, preparerVuePage, aSurprises } from "./references.js";
 import { createAmbiance } from "./ambiance.js";
+import { createBlob } from "./blob.js";
 
 const $ = (id) => document.getElementById(id);
 /** Défilement doux, sauf si le téléphone demande moins de mouvement. */
@@ -1994,17 +1995,26 @@ const ETATS = {
 const ATTENTE_MS = 60_000; // sans parole : le micro se ferme (il coûte tant qu'il écoute)
 let vocalEtat = "repos";
 let direct = null; // conversation ouverte
+// La bulle de verre : couleurs du thème lues à chaque changement d'état.
+const bulle = createBlob(document.querySelector("#vocal-rond .bulle-verre"), {
+  couleurs: () => {
+    const s = getComputedStyle(document.documentElement);
+    const v = (n) => s.getPropertyValue(n).trim();
+    return { paper: v("--paper"), marker: v("--marker"), soft: v("--on-felt-soft"), fond: v("--felt-deep") };
+  },
+  reduit: () => Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+});
 
 function setVocal(etat, message = "") {
   vocalEtat = etat;
   ecran.garder("vocal", etat !== "repos");
   $("vocal-rond").dataset.etat = etat;
-  $("vocal-rond").style.setProperty("--niveau", 0);
+  bulle.etat(etat);
   $("vocal-rond").setAttribute("aria-label", { ecoute: t("Envoyer"), reflexion: t("Annuler"), parole: t("Couper la réponse") }[etat] || t("Parler"));
   $("vocal-etat").textContent = message || ETATS[etat][0];
   $("vocal-aide").textContent = message && etat === "repos" ? ETATS.repos[0] : ETATS[etat][1];
 }
-const niveauRond = (n, gain) => $("vocal-rond").style.setProperty("--niveau", Math.min(1, n * gain).toFixed(2));
+const niveauRond = (n, gain) => bulle.niveau(n * gain);
 
 function fermerDirect() {
   const d = direct;
@@ -2035,7 +2045,6 @@ async function commencerDirect() {
   direct = d;
   const actif = () => direct === d;
   $("vocal-muet").setAttribute("aria-pressed", "false");
-  $("vocal-muet").textContent = t("Couper le micro");
   setVocal("ouverture");
   try {
     // Micro et conversation se préparent ensemble.
@@ -2259,6 +2268,7 @@ $("chat-micro").addEventListener("click", () => {
   $("vocal-reponse").textContent = "";
   $("vocal-refs").replaceChildren();
   ouvrir($("vocal"));
+  bulle.demarrer();
   commencerDirect();
 });
 $("vocal-rond").addEventListener("click", () => {
@@ -2273,11 +2283,11 @@ $("vocal-muet").addEventListener("click", () => {
   direct.son.muet(direct.muet);
   direct.derniere = performance.now();
   $("vocal-muet").setAttribute("aria-pressed", String(direct.muet));
-  $("vocal-muet").textContent = direct.muet ? t("Rouvrir le micro") : t("Couper le micro");
 });
 function finirVocal() {
   fermerDirect();
   fermer($("vocal"));
+  bulle.arreter();
   versLeBas();
 }
 $("vocal-fin").addEventListener("click", finirVocal);

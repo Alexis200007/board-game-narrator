@@ -303,9 +303,12 @@ body.cropping #view-crop { flex: 1; min-height: 0; }
 .plain-list.games li.actif button.link::after { content: ""; flex: none; width: 8px; height: 15px; margin: 0 8px 4px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 
 .glossary { list-style: none; margin: 0; padding: 0; }
-.glossary li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed #d3cdbf; }
-.glossary .en { color: var(--ink-soft); }
-.glossary .fr { flex: 1; font-weight: 700; }
+/* Un terme par ligne : l'anglais en petit au-dessus, la traduction dessous, la croix à droite. */
+.glossary li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 10px 0; border-bottom: 1px dashed #d3cdbf; }
+.glossary li > :not(.remove) { grid-column: 1; overflow-wrap: anywhere; }
+.glossary .en { color: var(--ink-soft); font-size: .88em; line-height: 1.3; }
+.glossary .fr { font-weight: 700; line-height: 1.3; margin-top: 2px; }
+.glossary .remove { grid-column: 2; grid-row: 1 / span 2; }
 .glossary .empty, .plain-list .empty { color: var(--ink-soft); border: 0; }
 
 /* Historique : une pile de cartes déjà lues */
@@ -530,21 +533,14 @@ dialog.vocal[open] { display: flex; flex-direction: column; align-items: center;
 .vocal-question { margin: 0 0 14px; color: var(--on-felt-soft); font: 400 18px/1.4 var(--ui); }
 .vocal-reponse { margin: 0; font: 400 21px/1.5 var(--read); white-space: pre-line; }
 .vocal-rond {
-  --niveau: 0; position: relative; isolation: isolate; flex: none; width: 124px; height: 124px; margin: 44px 0 32px; padding: 0;
+  position: relative; isolation: isolate; flex: none; width: 124px; height: 124px; margin: 44px 0 32px; padding: 0;
   border: 0; border-radius: 50%; background: none; color: var(--vert); display: grid; place-items: center; cursor: pointer;
 }
 .vocal-rond svg { width: 48px; height: 48px; }
-.vocal-rond::before { transition: background-color .3s; content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--paper); z-index: -1; }
-.vocal-rond .halo {
-  position: absolute; inset: 0; border-radius: 50%; background: var(--on-felt-soft); opacity: .28; z-index: -2; pointer-events: none;
-  transform: scale(calc(1 + var(--niveau) * .4)); transition: transform .16s ease-out;
-}
-.vocal-rond[data-etat=ecoute]::before { background: var(--marker); }
+/* La bulle de verre déborde du bouton : elle gonfle avec la voix (js/blob.js). */
+.vocal-rond .bulle-verre { position: absolute; left: 50%; top: 50%; width: 260%; height: 260%; transform: translate(-50%, -50%); z-index: -1; pointer-events: none; }
 .vocal-rond[data-etat=reflexion], .vocal-rond[data-etat=ouverture] { cursor: default; }
-.vocal-rond[data-etat=reflexion]::before { animation: vocal-souffle 1.4s ease-in-out infinite; }
-.vocal-rond[data-etat=parole] .halo { animation: vocal-onde 1.2s ease-in-out infinite; }
-@keyframes vocal-souffle { 50% { opacity: .45; } }
-@keyframes vocal-onde { 50% { transform: scale(1.3); } }
+.vocal-rond svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .5)); }
 .vocal-etat { margin: 0; min-height: 30px; font: 700 20px/1.4 var(--ui); max-width: 440px; }
 .vocal-aide { margin: 4px 0 18px; min-height: 24px; font: 400 16px/1.4 var(--ui); color: var(--on-felt-soft); }
 .vocal-fin {
@@ -552,7 +548,6 @@ dialog.vocal[open] { display: flex; flex-direction: column; align-items: center;
   color: var(--on-felt); font: 700 17px var(--ui); cursor: pointer;
 }
 @media (max-height: 560px) { .vocal-rond { width: 84px; height: 84px; margin: 18px 0 14px; } .vocal-aide { margin-bottom: 8px; } }
-@media (prefers-reduced-motion: reduce) { .vocal-rond::before, .vocal-rond .halo { animation: none !important; } }
 
 /* ---------- Sélecteur de groupe ---------- */
 .groupe-bar { max-width: 640px; margin: 0 auto; padding: 0 18px 8px; }
@@ -637,10 +632,13 @@ dialog.vocal.sort { animation: vocal-sort .18s ease-in forwards; }
 
 /* Conversation en direct */
 .vocal-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-#vocal-muet { padding: 0 22px; }
+/* Micro coupé ou ouvert : l'icône seule, le nom reste « Couper le micro » et aria-pressed dit l'état. */
+.vocal-icone { width: 50px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.vocal-icone svg { width: 24px; height: 24px; }
+#vocal-fin svg { width: 20px; height: 20px; }
+#vocal-muet .coupe, #vocal-muet[aria-pressed=true] .ouvert { display: none; }
+#vocal-muet[aria-pressed=true] .coupe { display: block; }
 #vocal-muet[aria-pressed=true] { background: var(--on-felt); color: var(--felt-deep); }
-.vocal-rond[data-etat=parole]::before { background: var(--on-felt-soft); }
-.vocal-rond[data-etat=parole] .halo { animation: none; }
 .vocal-question.provisoire { opacity: .75; }
 
 /* Le jeu : groupes */
@@ -779,7 +777,7 @@ dialog.page-dialog[open] { display: flex; flex-direction: column; }
 #demande h2 { margin-bottom: 10px; line-height: 1.2; outline: 0; overflow-wrap: anywhere; }
 .demande-texte { margin: 0 0 8px; font-size: 18px; color: var(--ink-soft); }
 dialog .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-dialog h2:focus { outline: 0; }
+dialog h2:focus, #page-titre:focus { outline: 0; }
 .avis {
   position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 20; max-width: calc(100vw - 40px);
   padding: 12px 20px; border-radius: 24px; background: #0e1d19; color: var(--on-felt); font: 700 16px/1.3 var(--ui);
